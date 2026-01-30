@@ -6,7 +6,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Label } from '@/compo
 import { LichessService, LichessUser } from '@/lib/lichess';
 import { ProgressReport } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
-import { Loader2, CheckCircle, AlertCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
 
 export default function LichessReportGenerator() {
@@ -54,7 +54,7 @@ export default function LichessReportGenerator() {
       if (perfs.blitz.rating > perfs.rapid.rating) strengths.push('Strong Blitz Performance');
       else weaknesses.push('Rapid rating lags behind Blitz');
 
-      if (perfs.puzzle?.rating > 2000) strengths.push('Excellent Tactical Awareness');
+      if (perfs.puzzle && perfs.puzzle.rating > 2000) strengths.push('Excellent Tactical Awareness');
       
       // 4. Generate Charts URLs (using QuickChart)
       const chartConfig = {

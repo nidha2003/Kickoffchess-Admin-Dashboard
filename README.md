@@ -128,6 +128,44 @@ src/
 
 ---
 
+## Frontend Environment Configuration
+
+The frontend uses environment variables to configure the backend API URL.
+
+### Setup
+
+1. **Create `.env` file** in the project root:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Configure the API URL**:
+   
+   **For Local Development:**
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
+   ```
+
+   **For Production (Deployed Backend):**
+   ```env
+   NEXT_PUBLIC_API_URL=https://kickoffchess-admin-dashboard.onrender.com/api/v1
+   ```
+
+3. **Restart the dev server** after changing environment variables:
+   ```bash
+   npm run dev
+   # or
+   pnpm dev
+   ```
+
+### Authentication
+
+- **Login Passcode:** `9856`
+- **Session Duration:** 10 minutes of inactivity before auto-logout
+- **Manual Logout:** Available via the logout button in the sidebar
+
+---
+
 ## Backend Setup & Running Locally
 
 The backend is a **Go API** with **PostgreSQL** database integration, providing RESTful endpoints for customers and invoices.
@@ -225,6 +263,18 @@ http://localhost:8080/api/v1
 ```
 
 #### Available Endpoints
+
+##### Health Check (Unprotected)
+- `GET /health` - Health check endpoint for monitoring
+  - **Response (Healthy):** `{"status":"healthy","database":"connected"}` (HTTP 200)
+  - **Response (Unhealthy):** `{"status":"unhealthy","database":"disconnected"}` (HTTP 503)
+  - **Use Cases:** 
+    - Monitoring tools (Prometheus, Datadog)
+    - Load balancer health checks
+    - Docker/Kubernetes health probes
+    - CI/CD deployment verification
+
+##### Protected API Endpoints (Require Authentication)
 - `GET /customers` - List all customers
 - `POST /customers` - Create a new customer
 - `GET /customers/:id` - Get customer by ID
@@ -241,6 +291,12 @@ In development (`ENV=development`), the backend bypasses strict authentication:
 ### 6. Testing the Backend
 
 ```bash
+# Test health endpoint (no auth required)
+curl http://localhost:8080/health
+
+# Expected response:
+# {"status":"healthy","database":"connected"}
+
 # Test customers endpoint
 curl http://localhost:8080/api/v1/customers
 

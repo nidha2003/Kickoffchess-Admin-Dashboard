@@ -6,6 +6,7 @@ export interface LichessUser {
     rapid: { rating: number; games: number; prog: number };
     classical: { rating: number; games: number; prog: number };
     bullet: { rating: number; games: number; prog: number };
+    puzzle?: { rating: number; games: number; prog: number };
   };
   online: boolean;
   playing: boolean;
