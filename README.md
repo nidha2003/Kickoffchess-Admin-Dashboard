@@ -160,7 +160,7 @@ The frontend uses environment variables to configure the backend API URL.
 
 ### Authentication
 
-- **Login Passcode:** `9856`
+- **Login Passcode:** `2441794`
 - **Session Duration:** 10 minutes of inactivity before auto-logout
 - **Manual Logout:** Available via the logout button in the sidebar
 
@@ -320,7 +320,7 @@ The frontend is pre-configured to connect to `http://localhost:8080/api/v1`.
    pnpm dev
    ```
 3. Access the app at `http://localhost:3000`
-4. Login with passcode: **`9856`**
+4. Login with passcode: **`2441794`**
 
 ### Troubleshooting
 

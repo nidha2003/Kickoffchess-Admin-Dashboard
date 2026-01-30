@@ -28,10 +28,10 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get passcode from environment (default to 9856)
+	// Get passcode from environment (default to 2441794)
 	expectedPasscode := os.Getenv("AUTH_PASSCODE")
 	if expectedPasscode == "" {
-		expectedPasscode = "9856"
+		expectedPasscode = "2441794"
 	}
 
 	// Validate passcode
