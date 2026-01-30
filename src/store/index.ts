@@ -58,8 +58,8 @@ interface AppState {
 
   // Authentication
   isAuthenticated: boolean;
-  login: (code: string) => boolean;
-  logout: () => void;
+  login: (code: string) => Promise<boolean>;
+  logout: () => Promise<void>;
 
   // Progress Reports
   progressReports: ProgressReport[];
@@ -146,14 +146,20 @@ export const useAppStore = create<AppState>()(
       })),
 
       isAuthenticated: false,
-      login: (code: string) => {
-          if (code === '9856') {
+      login: async (code: string) => {
+          try {
+              await (await import('@/services/api')).AuthAPI.login(code);
               set({ isAuthenticated: true });
               return true;
+          } catch (error) {
+              console.error('Login failed:', error);
+              return false;
           }
-          return false;
       },
-      logout: () => set({ isAuthenticated: false }),
+      logout: async () => {
+          (await import('@/services/api')).AuthAPI.logout();
+          set({ isAuthenticated: false });
+      },
 
       progressReports: [],
       addProgressReport: (report) => set((state) => ({ progressReports: [...state.progressReports, report] })),

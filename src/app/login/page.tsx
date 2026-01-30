@@ -12,9 +12,11 @@ export default function LoginPage() {
   const login = useAppStore((state) => state.login);
   const router = useRouter();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (login(code)) {
+    setError('');
+    const success = await login(code);
+    if (success) {
       router.push('/');
     } else {
       setError('Invalid Access Code');

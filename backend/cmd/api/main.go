@@ -90,9 +90,14 @@ func main() {
 
 	// API Routes
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Use(authMiddleware.Verify) // Protect all API routes
+		// Auth endpoints (unprotected)
+		r.Post("/auth/login", api.HandleLogin)
 
-		api.RegisterRoutes(r, pool)
+		// Protected routes
+		r.Group(func(r chi.Router) {
+			r.Use(authMiddleware.Verify)
+			api.RegisterRoutes(r, pool)
+		})
 	})
 
 	// Server setup

@@ -2,24 +2,21 @@ import { Customer, Invoice } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
-// Helper to get token from localStorage (Supabase default key pattern)
+const TOKEN_KEY = 'auth_token';
+
+// Get JWT token from localStorage
 const getAuthToken = () => {
-    // Basic search for Supabase token in localStorage
-    for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
-            const item = localStorage.getItem(key);
-            if (item) {
-                try {
-                    const parsed = JSON.parse(item);
-                    return parsed.access_token;
-                } catch (e) {
-                    console.error("Failed to parse auth token", e);
-                }
-            }
-        }
-    }
-    return null;
+    return localStorage.getItem(TOKEN_KEY);
+};
+
+// Store JWT token
+const setAuthToken = (token: string) => {
+    localStorage.setItem(TOKEN_KEY, token);
+};
+
+// Clear JWT token
+const clearAuthToken = () => {
+    localStorage.removeItem(TOKEN_KEY);
 };
 
 const headers = () => {
@@ -47,6 +44,24 @@ async function fetchAPI<T>(endpoint: string, options: RequestInit = {}): Promise
 
     return res.json();
 }
+
+// --- Auth API ---
+export const AuthAPI = {
+    login: async (passcode: string) => {
+        const response = await fetchAPI<{ token: string; academy_id: string; name: string }>('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ passcode }),
+        });
+        setAuthToken(response.token);
+        return response;
+    },
+    logout: () => {
+        clearAuthToken();
+    },
+    isAuthenticated: () => {
+        return !!getAuthToken();
+    },
+};
 
 // --- Customers API ---
 export const CustomersAPI = {
