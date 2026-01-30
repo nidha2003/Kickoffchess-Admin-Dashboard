@@ -80,7 +80,7 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
              <tbody>
                 {payslip.earnings.map((item, index) => (
                    <tr key={index} className="border-b border-gray-100 last:border-0">
-                      <td className="py-2 text-sm text-gray-900">{item.description}</td>
+                      <td className="py-2 text-sm text-gray-900">{item.name}</td>
                       <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(item.amount)}</td>
                    </tr>
                 ))}
@@ -89,7 +89,7 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
           <div className="flex justify-end mb-2">
              <div className="flex justify-between w-64 py-1 border-t border-gray-300">
                 <span className="font-bold text-sm">Total Earnings</span>
-                <span className="font-bold text-sm">{formatAmount(payslip.totalEarnings)}</span>
+                <span className="font-bold text-sm">{formatAmount(payslip.grossEarnings)}</span>
              </div>
           </div>
        </div>
@@ -108,7 +108,7 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
                 <tbody>
                    {payslip.deductions.map((item, index) => (
                       <tr key={index} className="border-b border-gray-100 last:border-0">
-                         <td className="py-2 text-sm text-gray-900">{item.description}</td>
+                         <td className="py-2 text-sm text-gray-900">{item.name}</td>
                          <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(item.amount)}</td>
                       </tr>
                    ))}

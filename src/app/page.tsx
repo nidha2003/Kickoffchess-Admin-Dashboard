@@ -10,15 +10,17 @@ import { format } from 'date-fns';
 export default function DashboardPage() {
   const { invoices, customers, employees, companySettings } = useAppStore();
 
-  const totalInvoices = invoices.length;
-  const totalRevenue = invoices.reduce((sum, inv) => sum + inv.total, 0);
-  const pendingAmount = invoices
-    .filter(i => i.status === 'Unpaid' || i.status === 'Draft')
-    .reduce((sum, inv) => sum + inv.total, 0);
+  const totalInvoices = invoices?.length || 0;
+  const totalRevenue = Array.isArray(invoices) ? invoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0) : 0;
+  const pendingAmount = Array.isArray(invoices)
+    ? invoices
+        .filter(i => i.status === 'Unpaid' || i.status === 'Draft')
+        .reduce((sum, inv) => sum + (Number(inv.total) || 0), 0)
+    : 0;
 
-  const recentInvoices = [...invoices]
+  const recentInvoices = Array.isArray(invoices) ? [...invoices]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+    .slice(0, 5) : [];
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">

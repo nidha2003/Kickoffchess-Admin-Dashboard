@@ -10,6 +10,7 @@ import {
   Service,
   ProgressReport
 } from '@/types';
+import { CustomersAPI, InvoicesAPI } from '@/services/api';
 
 // Custom IDB storage for Zustand
 const storage: StateStorage = {
@@ -29,7 +30,8 @@ interface AppState {
   setCompanySettings: (settings: CompanySettings) => void;
 
   customers: Customer[];
-  addCustomer: (customer: Customer) => void;
+  fetchCustomers: () => Promise<void>;
+  addCustomer: (customer: Customer) => Promise<void>;
   updateCustomer: (customer: Customer) => void;
   deleteCustomer: (id: string) => void;
 
@@ -39,7 +41,8 @@ interface AppState {
   deleteEmployee: (id: string) => void;
 
   invoices: Invoice[];
-  addInvoice: (invoice: Invoice) => void;
+  fetchInvoices: () => Promise<void>;
+  addInvoice: (invoice: Invoice) => Promise<void>;
   updateInvoice: (invoice: Invoice) => void;
   deleteInvoice: (id: string) => void;
 
@@ -55,7 +58,7 @@ interface AppState {
 
   // Authentication
   isAuthenticated: boolean;
-  login: () => void;
+  login: (code: string) => boolean;
   logout: () => void;
 
   // Progress Reports
@@ -72,7 +75,18 @@ export const useAppStore = create<AppState>()(
       setCompanySettings: (settings) => set({ companySettings: settings }),
 
       customers: [],
-      addCustomer: (customer) => set((state) => ({ customers: [...state.customers, customer] })),
+      fetchCustomers: async () => {
+          try {
+              const data = await CustomersAPI.list();
+              set({ customers: data });
+          } catch (e) { console.error("Failed to fetch customers", e); }
+      },
+      addCustomer: async (customer) => {
+          try {
+            const created = await CustomersAPI.create(customer);
+            set((state) => ({ customers: [...state.customers, created] }));
+          } catch (e) { console.error("Failed to create customer", e); }
+      },
       updateCustomer: (customer) => set((state) => ({
         customers: state.customers.map((c) => (c.id === customer.id ? customer : c)),
       })),
@@ -90,7 +104,22 @@ export const useAppStore = create<AppState>()(
       })),
 
       invoices: [],
-      addInvoice: (invoice) => set((state) => ({ invoices: [...state.invoices, invoice] })),
+      fetchInvoices: async () => {
+         try {
+             const data = await InvoicesAPI.list();
+              set({ invoices: Array.isArray(data) ? data : [] });
+         } catch (error) {
+             console.error("Failed to fetch invoices", error);
+         }
+      },
+      addInvoice: async (invoice) => {
+          try {
+              const created = await InvoicesAPI.create(invoice);
+              set((state) => ({ invoices: [created, ...state.invoices] }));
+          } catch (error) {
+              console.error("Failed to create invoice", error);
+          }
+      },
       updateInvoice: (invoice) => set((state) => ({
         invoices: state.invoices.map((i) => (i.id === invoice.id ? invoice : i)),
       })),
@@ -117,7 +146,13 @@ export const useAppStore = create<AppState>()(
       })),
 
       isAuthenticated: false,
-      login: () => set({ isAuthenticated: true }),
+      login: (code: string) => {
+          if (code === '9856') {
+              set({ isAuthenticated: true });
+              return true;
+          }
+          return false;
+      },
       logout: () => set({ isAuthenticated: false }),
 
       progressReports: [],
@@ -132,6 +167,17 @@ export const useAppStore = create<AppState>()(
     {
       name: 'invoice-generator-storage',
       storage: createJSONStorage(() => storage),
+      partialize: (state) => ({
+          companySettings: state.companySettings,
+          isAuthenticated: state.isAuthenticated,
+          // Persist customers/invoices for offline cache, though they are fetched from API
+          customers: state.customers,
+          invoices: state.invoices, 
+          employees: state.employees,
+          payslips: state.payslips,
+          services: state.services,
+          progressReports: state.progressReports,
+      })
     }
   )
 );
