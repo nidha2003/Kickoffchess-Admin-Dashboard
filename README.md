@@ -125,3 +125,203 @@ src/
 - `npm run dev`: Start development server (Turbopack).
 - `npm run build`: Production build.
 - `npm run lint`: Run ESLint.
+
+---
+
+## Backend Setup & Running Locally
+
+The backend is a **Go API** with **PostgreSQL** database integration, providing RESTful endpoints for customers and invoices.
+
+### Prerequisites
+- **Go** 1.21+ ([Install Go](https://go.dev/doc/install))
+- **PostgreSQL** 14+ ([Install PostgreSQL](https://www.postgresql.org/download/))
+- **Git** (for cloning)
+
+### 1. Database Setup
+
+#### Create PostgreSQL Database
+```bash
+# Login to PostgreSQL
+psql -U postgres
+
+# Create database (if it doesn't exist)
+CREATE DATABASE invoice_generator;
+
+# Exit psql
+\q
+```
+
+#### Configure Environment Variables
+1. Navigate to the backend directory:
+   ```bash
+   cd backend
+   ```
+
+2. Create `.env` file from the example:
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Update `.env` with your database credentials:
+   ```env
+   PORT=8080
+   ENV=development
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/invoice_generator?sslmode=disable
+   JWKS_URL=https://your-auth-provider.com/.well-known/jwks.json
+   CLIENT_URL=http://localhost:3000
+   ```
+
+   **Important:** Replace `YOUR_PASSWORD` with your PostgreSQL password. Special characters in the password must be URL-encoded.
+
+### 2. Install Dependencies & Generate Database Code
+
+```bash
+# Install Go dependencies
+go mod tidy
+
+# Install sqlc for database code generation (if not already installed)
+go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+
+# Generate database access code
+sqlc generate
+```
+
+### 3. Run Database Migrations
+
+```bash
+# Apply database schema
+go run cmd/migrate/main.go
+
+# Seed initial data (creates a dev academy and sample customer)
+go run cmd/seed/main.go
+```
+
+Expected output:
+```
+Migration applied successfully!
+Seeding completed successfully!
+```
+
+### 4. Start the Backend Server
+
+```bash
+# Run from the backend directory
+go run cmd/api/main.go
+```
+
+Expected output:
+```json
+{"time":"...","level":"INFO","msg":"Connected to Database"}
+{"time":"...","level":"INFO","msg":"Starting server","port":"8080"}
+```
+
+The backend API will be available at: **`http://localhost:8080`**
+
+### 5. API Endpoints
+
+#### Base URL
+```
+http://localhost:8080/api/v1
+```
+
+#### Available Endpoints
+- `GET /customers` - List all customers
+- `POST /customers` - Create a new customer
+- `GET /customers/:id` - Get customer by ID
+- `GET /invoices` - List all invoices
+- `POST /invoices` - Create a new invoice
+- `GET /invoices/:id` - Get invoice by ID
+
+#### Development Mode Authentication
+In development (`ENV=development`), the backend bypasses strict authentication:
+- Requests with no `Authorization` header are automatically authenticated
+- Requests with `Authorization: mock` are accepted
+- All requests are associated with a default "Dev Academy" (UUID: `00000000-0000-0000-0000-000000000000`)
+
+### 6. Testing the Backend
+
+```bash
+# Test customers endpoint
+curl http://localhost:8080/api/v1/customers
+
+# Test invoices endpoint
+curl http://localhost:8080/api/v1/invoices
+
+# Expected response for customers:
+# [{"id":"...","name":"John Doe","email":"john@example.com",...}]
+```
+
+### 7. Connecting Frontend to Backend
+
+The frontend is pre-configured to connect to `http://localhost:8080/api/v1`. 
+
+1. Start the backend (Step 4 above)
+2. Start the frontend:
+   ```bash
+   # From project root
+   npm run dev
+   # or
+   pnpm dev
+   ```
+3. Access the app at `http://localhost:3000`
+4. Login with passcode: **`9856`**
+
+### Troubleshooting
+
+#### Database Connection Error
+```
+Failed to connect to DB: connection refused
+```
+**Solution:** Ensure PostgreSQL is running:
+```bash
+# macOS (Homebrew)
+brew services start postgresql
+
+# Linux
+sudo systemctl start postgresql
+```
+
+#### Migration Errors
+```
+relation already exists
+```
+**Solution:** Database schema already exists. Skip migration or reset the database:
+```bash
+# Drop and recreate database
+psql -U postgres -c "DROP DATABASE invoice_generator;"
+psql -U postgres -c "CREATE DATABASE invoice_generator;"
+
+# Re-run migrations
+go run cmd/migrate/main.go
+go run cmd/seed/main.go
+```
+
+#### Port Already in Use
+```
+bind: address already in use
+```
+**Solution:** Change the `PORT` in `.env` or kill the process using port 8080:
+```bash
+# Find process
+lsof -i :8080
+
+# Kill process
+kill -9 <PID>
+```
+
+### Backend Project Structure
+```
+backend/
+├── cmd/
+│   ├── api/          # Main application entry point
+│   ├── migrate/      # Database migration script
+│   └── seed/         # Database seeding script
+├── internal/
+│   ├── api/          # HTTP handlers (customers, invoices)
+│   ├── auth/         # JWT authentication middleware
+│   └── db/           # Generated database code (sqlc)
+├── migrations/       # SQL schema files
+├── .env.example      # Environment template
+└── go.mod           # Go dependencies
+```
+
