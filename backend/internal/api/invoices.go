@@ -181,6 +181,30 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
+	// TODO: Implement invoice update
+	respondError(w, http.StatusNotImplemented, "Invoice update not yet implemented")
+}
+
+func (s *Server) DeleteInvoice(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	invoiceIDStr := chi.URLParam(r, "id")
+
+	var invoiceUUID pgtype.UUID
+	if err := invoiceUUID.Scan(invoiceIDStr); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid Invoice ID")
+		return
+	}
+
+	_, err := s.pool.Exec(ctx, "DELETE FROM invoices WHERE id = $1", invoiceUUID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "Failed to delete invoice")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // Helper
 func floatToNumeric(f float64) pgtype.Numeric {
 	var n pgtype.Numeric

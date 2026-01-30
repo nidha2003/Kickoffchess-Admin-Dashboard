@@ -69,9 +69,8 @@ func main() {
 		MaxAge:           300,
 	}))
 
-	// Auth Middleware
-	jwksURL := os.Getenv("JWKS_URL") // Supabase JWKS URL
-	authMiddleware := auth.NewMiddleware(jwksURL, pool)
+	// JWT Authentication Middleware (for our custom tokens)
+	jwtMiddleware := auth.NewJWTMiddleware()
 
 	// Health check endpoint (unprotected)
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +94,7 @@ func main() {
 
 		// Protected routes
 		r.Group(func(r chi.Router) {
-			r.Use(authMiddleware.Verify)
+			r.Use(jwtMiddleware.Verify)
 			api.RegisterRoutes(r, pool)
 		})
 	})

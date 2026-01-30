@@ -63,22 +63,50 @@ export const AuthAPI = {
     },
 };
 
+// Helper to build query string
+function buildQueryString(params: Record<string, any>): string {
+    const searchParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+            searchParams.append(key, String(value));
+        }
+    });
+    const query = searchParams.toString();
+    return query ? `?${query}` : '';
+}
+
 // --- Customers API ---
 export const CustomersAPI = {
-    list: () => fetchAPI<Customer[]>('/customers'),
+    list: (params?: import('@/types/api').CustomerFilters) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<Customer>>(`/customers${buildQueryString(params || {})}`),
     create: (data: Omit<Customer, 'id'>) => fetchAPI<Customer>('/customers', {
         method: 'POST',
         body: JSON.stringify(data),
     }),
     get: (id: string) => fetchAPI<Customer>(`/customers/${id}`),
+    update: (id: string, data: Partial<Customer>) => fetchAPI<Customer>(`/customers/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
+    delete: (id: string) => fetchAPI<void>(`/customers/${id}`, {
+        method: 'DELETE',
+    }),
 };
 
 // --- Invoices API ---
 export const InvoicesAPI = {
-    list: () => fetchAPI<Invoice[]>('/invoices'), // Note: Backend implementation pending usually
+    list: (params?: import('@/types/api').InvoiceFilters) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params || {})}`),
     create: (data: Omit<Invoice, 'id'>) => fetchAPI<Invoice>('/invoices', {
         method: 'POST',
         body: JSON.stringify(data),
     }),
     get: (id: string) => fetchAPI<Invoice>(`/invoices/${id}`),
+    update: (id: string, data: Partial<Invoice>) => fetchAPI<Invoice>(`/invoices/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
+    delete: (id: string) => fetchAPI<void>(`/invoices/${id}`, {
+        method: 'DELETE',
+    }),
 };
