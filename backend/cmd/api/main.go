@@ -73,6 +73,21 @@ func main() {
 	jwksURL := os.Getenv("JWKS_URL") // Supabase JWKS URL
 	authMiddleware := auth.NewMiddleware(jwksURL, pool)
 
+	// Health check endpoint (unprotected)
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		
+		// Check database connectivity
+		if err := pool.Ping(context.Background()); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			w.Write([]byte(`{"status":"unhealthy","database":"disconnected"}`))
+			return
+		}
+		
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(`{"status":"healthy","database":"connected"}`))
+	})
+
 	// API Routes
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMiddleware.Verify) // Protect all API routes
