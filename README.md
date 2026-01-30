@@ -1,36 +1,127 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Invoice Generator & Academy Manager - AI Agent Guide
 
-## Getting Started
+## Project Overview
+This is a **Next.js 16** application built with **React 19**, **Tailwind CSS 4**, and **Zustand** for state management. It serves as an Invoice Generator and Student Management System for a Chess Academy.
 
-First, run the development server:
+**Key capabilities:**
+- **Invoicing:** Create, edit, and print A4 invoices.
+- **Payslips:** Generate employee payslips.
+- **Reporting:** Automated Lichess performance reports for students.
+- **Customers & Employees:** CRUD operations for managing academy data.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tech Stack
+- **Framework:** Next.js 16.1.6 (App Router)
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS v4, Lucide React (Icons)
+- **State Management:** Zustand (`src/store/index.ts`)
+- **Forms:** React Hook Form + Zod
+- **Utilities:** `date-fns`, `uuid`, `clsx`, `tailwind-merge`
+- **Charts:** QuickChart.io (via `img` tags for PDF friendliness) + CSS-based charts
+
+## Project Structure
+```
+src/
+├── app/                  # Next.js App Router pages
+│   ├── customers/        # Customer CRUD
+│   ├── employees/        # Employee CRUD
+│   ├── invoices/         # Invoice Generator
+│   ├── payslips/         # Payslip Generator
+│   ├── reports/          # Lichess Progress Reports
+│   └── settings/         # Company details config
+├── components/           # Shared UI components
+│   ├── layout/           # AppShell, Sidebar
+│   └── ui/               # Button, Card, Input (Shadcn-like)
+├── features/             # Business logic & complex components
+│   ├── invoice/          # Invoice templates & forms
+│   ├── payslip/          # Payslip templates
+│   └── reports/          # Report generators
+├── lib/                  # Utilities & API services
+│   ├── lichess.ts        # Lichess API integration
+│   └── utils.ts          # Helper functions
+├── store/                # Global State (Zustand)
+│   └── index.ts          # Main store implementation
+└── types/                # TypeScript interfaces
+    └── index.ts          # Core models (Customer, Invoice, etc.)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Business Logic Rules
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 1. Invoicing Logic
+- **Reference:** `src/types/index.ts` (Invoice interface)
+- **Calculations:**
+  - `Subtotal` = Sum of (Item Price * Quantity)
+  - `Tax` = Subtotal * (Tax Rate / 100)
+  - `Total` = Subtotal + Tax
+- **Workflow:** Invoices are created in `src/app/invoices/page.tsx`. Data is stored in `useAppStore`.
+- **Printing:** The `InvoiceTemplate` component is designed to fit strictly on an **A4 page** when printed.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 2. Payroll (Payslips)
+- **Reference:** `src/features/payslip/PayslipTemplate.tsx`
+- **Calculations:**
+  - `Gross Pay` = Sum of Earnings
+  - `Total Deductions` = Sum of Deductions
+  - `Net Pay` = Gross Pay - Total Deductions
+- **Output:** Generates a professional payslip layout.
 
-## Learn More
+### 3. Student Performance Reporting
+- **Core Feature:** Automated assessment of a student's chess progress using Lichess data.
+- **Logic Location:** `src/features/reports/LichessReportGenerator.tsx`
+- **Metrics Calculation:**
+  - **Win Rate:** `(Wins / Total Games) * 100`
+  - **Strengths:** Derived from Blitz vs Rapid rating comparisons.
+  - **Mock Data:** Currently, historical rating data is mocked for demonstration (see lines 80-90 in generator). *Requirement: Replace with actual History API in production.*
+- **Batch Processing:** Can generate reports for "All Students" sequentially with a 2-second rate-limit delay between each.
 
-To learn more about Next.js, take a look at the following resources:
+## API Integration Details
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Lichess API Service
+- **File:** `src/lib/lichess.ts`
+- **Base URL:** `https://lichess.org/api`
+- **Authentication:** None required for public profile data.
+- **Endpoints Used:**
+  1.  **Get Profile:** `GET /user/{username}`
+      - *Purpose:* Fetch current ratings (Blitz, Rapid, Classical), ID, and bio.
+  2.  **Get Games:** `GET /games/user/{username}`
+      - *Params:* `max=100`, `perfType=blitz,rapid,classical`
+      - *Format:* NDJSON (Newlines Delimited JSON). The service parses this text response manually.
+  3.  **Get Rating History:** `GET /user/{username}/rating-history` (Planned/Stubbed)
+- **Rate Limiting:** Implements a retry mechanism (max 3 retries) with exponential backoff if `429 Too Many Requests` is encountered.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project Requirements
+1.  **Offline-First / Local Storage:**
+    - All data (Customers, Invoices, Settings) must persist in the browser.
+    - **Implementation:** Zustand `persist` middleware using `idb-keyval` (IndexedDB wrapping).
+    - **Implication:** Clearing browser cache wipes data. No backend database exists.
 
-## Deploy on Vercel
+2.  **Print-Perfect Layouts:**
+    - **Critical Requirement:** Invoices and Reports must print to PDF without layout shifts.
+    - **Constraint:** Use standard CSS `cm` or `mm` units for containers (e.g., `max-w-[210mm]`).
+    - **Constraint:** Avoid complex JS charting libraries that canvas-render. Use **QuickChart.io** (images) or **CSS-based charts** for print reliability.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3.  **Zero-Config Deployment:**
+    - The app is designed to run locally (`npm run dev`) or on Vercel without complex backend setup.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Key Workflows for AI Agents
+
+### 1. Modifying the Invoice Template
+- **File:** `src/features/invoice/InvoiceTemplate.tsx`
+- **Layout:** optimized for **A4 printing**.
+- **Styles:** Uses standard Tailwind classes. Avoid inline styles where possible.
+- **Logic:** Renders data from `InvoiceContext` or props.
+
+### 2. Generating Reports
+- **File:** `src/features/reports/LichessReportGenerator.tsx`
+- **Process:** Fetches data via `LichessService`, calculates metrics, pushes to Global Store.
+- **Visuals:** `src/app/reports/[id]/page.tsx` handles the view/print layout (2-Page Premium Design).
+
+### 3. State Management
+- **File:** `src/store/index.ts`
+- **Usage:**
+  ```tsx
+  const { customers, addCustomer } = useAppStore();
+  ```
+
+## Common Commands
+- `npm run dev`: Start development server (Turbopack).
+- `npm run build`: Production build.
+- `npm run lint`: Run ESLint.
