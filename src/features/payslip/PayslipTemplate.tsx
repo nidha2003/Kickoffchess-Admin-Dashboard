@@ -15,9 +15,9 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
     return `${currencySymbol}${amount?.toFixed(2)}`;
   };
 
-  const LOGO_URL = "/kca-knight.png";
-  const RIGHT_ART_URL = "/kca-knight.png"; 
-  const BOTTOM_ART_URL = "/kca-knight.png"; 
+  const LOGO_URL = "/kickoffchess-logo.png"; // Official company logo
+  const RIGHT_ART_URL = "/kca-knight.png"; // Top right decorative art
+  const BOTTOM_ART_URL = "/kca-knight.png"; // Bottom left decorative art 
 
   return (
     <div className="a4-page bg-white text-black p-12 font-sans relative">

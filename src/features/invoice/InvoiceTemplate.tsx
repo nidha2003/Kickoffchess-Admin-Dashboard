@@ -21,10 +21,10 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
     return `${currencySymbol}${amount?.toFixed(2)}`;
   };
 
-  // Logos / Art
-  const LOGO_URL = "/kca-knight.png"; // Kickoffchess Academy Logo
-  const RIGHT_ART_URL = "/kca-knight.png"; // Top right art
-  const BOTTOM_ART_URL = "/kca-knight.png"; // Bottom left art
+  // Company Logo and Decorative Art
+  const LOGO_URL = "/kickoffchess-logo.png"; // Official Kickoffchess Academy Logo
+  const RIGHT_ART_URL = "/kca-knight.png"; // Top right decorative art
+  const BOTTOM_ART_URL = "/kca-knight.png"; // Bottom left decorative art
 
   return (
     <div className="a4-page bg-white text-black p-12 font-sans relative">
