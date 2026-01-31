@@ -21,10 +21,10 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
     return `${currencySymbol}${amount?.toFixed(2)}`;
   };
 
-  // Logos / Art Placeholders
-  const LOGO_URL = "https://placehold.co/200x60/transparent/black?text=Kickoffchess+Academy"; // Placeholder for Logo
-  const RIGHT_ART_URL = "https://placehold.co/100x100/black/white?text=Art"; // Placeholder for top right art
-  const BOTTOM_ART_URL = "https://placehold.co/80x80/black/white?text=Art"; // Placeholder for bottom left art
+  // Logos / Art
+  const LOGO_URL = "/kca-knight.png"; // Kickoffchess Academy Logo
+  const RIGHT_ART_URL = "/kca-knight.png"; // Top right art
+  const BOTTOM_ART_URL = "/kca-knight.png"; // Bottom left art
 
   return (
     <div className="a4-page bg-white text-black p-12 font-sans relative">

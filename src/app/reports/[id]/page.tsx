@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import { ProgressReport } from '@/types';
 
-const LOGO_PLACEHOLDER = "https://placehold.co/150x50/transparent/black?text=LOGO";
+const LOGO_PLACEHOLDER = "/kca-knight.png";
 const ASSOCIATION_LOGO = "https://placehold.co/100x100/transparent/black?text=FIDE";
 
 const PageHeader = ({ title = "Progress Report", subText = "Student Performance Assessment", report }: { title?: string, subText?: string, report: ProgressReport }) => (

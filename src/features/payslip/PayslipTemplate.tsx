@@ -15,9 +15,9 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
     return `${currencySymbol}${amount?.toFixed(2)}`;
   };
 
-  const LOGO_URL = "https://placehold.co/200x60/transparent/black?text=Kickoffchess+Academy";
-  const RIGHT_ART_URL = "https://placehold.co/100x100/black/white?text=Art"; 
-  const BOTTOM_ART_URL = "https://placehold.co/80x80/black/white?text=Art"; 
+  const LOGO_URL = "/kca-knight.png";
+  const RIGHT_ART_URL = "/kca-knight.png"; 
+  const BOTTOM_ART_URL = "/kca-knight.png"; 
 
   return (
     <div className="a4-page bg-white text-black p-12 font-sans relative">
