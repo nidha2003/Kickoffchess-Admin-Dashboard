@@ -110,3 +110,81 @@ export const InvoicesAPI = {
         method: 'DELETE',
     }),
 };
+
+// --- Services API ---
+export const ServicesAPI = {
+    list: (params?: import('@/types/api').QueryParams) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<import('@/types/api').Service>>(`/services${buildQueryString(params || {})}`),
+    create: (data: unknown) => fetchAPI<import('@/types/api').Service>('/services', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    get: (id: string) => fetchAPI<import('@/types/api').Service>(`/services/${id}`),
+    update: (id: string, data: unknown) => fetchAPI<import('@/types/api').Service>(`/services/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
+    delete: (id: string) => fetchAPI<void>(`/services/${id}`, {
+        method: 'DELETE',
+    }),
+};
+
+// --- Employees API ---
+export const EmployeesAPI = {
+    list: (params?: import('@/types/api').EmployeeFilters) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<import('@/types/api').Employee>>(`/employees${buildQueryString(params || {})}`),
+    create: (data: unknown) => fetchAPI<import('@/types/api').Employee>('/employees', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    get: (id: string) => fetchAPI<import('@/types/api').Employee>(`/employees/${id}`),
+    update: (id: string, data: unknown) => fetchAPI<import('@/types/api').Employee>(`/employees/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
+    delete: (id: string) => fetchAPI<void>(`/employees/${id}`, {
+        method: 'DELETE',
+    }),
+};
+
+// --- Payslips API ---
+export const PayslipsAPI = {
+    list: (params?: import('@/types/api').PayslipFilters) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<import('@/types/api').Payslip>>(`/payslips${buildQueryString(params || {})}`),
+    create: (data: unknown) => fetchAPI<import('@/types/api').Payslip>('/payslips', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    get: (id: string) => fetchAPI<import('@/types/api').Payslip>(`/payslips/${id}`),
+    delete: (id: string) => fetchAPI<void>(`/payslips/${id}`, {
+        method: 'DELETE',
+    }),
+};
+
+// --- Reports API ---
+export const ReportsAPI = {
+    list: (params?: import('@/types/api').ReportFilters) => 
+        fetchAPI<import('@/types/api').PaginatedResponse<import('@/types/api').ProgressReport>>(`/reports${buildQueryString(params || {})}`),
+    create: (data: unknown) => fetchAPI<import('@/types/api').ProgressReport>('/reports', {
+        method: 'POST',
+        body: JSON.stringify(data),
+    }),
+    get: (id: string) => fetchAPI<import('@/types/api').ProgressReport>(`/reports/${id}`),
+    delete: (id: string) => fetchAPI<void>(`/reports/${id}`, {
+        method: 'DELETE',
+    }),
+};
+
+// --- Settings API ---
+export const SettingsAPI = {
+    get: () => fetchAPI<import('@/types/api').Settings>('/settings'),
+    update: (data: unknown) => fetchAPI<import('@/types/api').Settings>('/settings', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
+};
+
+// --- Dashboard API ---
+export const DashboardAPI = {
+    getStats: () => fetchAPI<import('@/types/api').DashboardStats>('/dashboard'),
+};
