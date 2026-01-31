@@ -110,7 +110,7 @@ export const CustomersAPI = {
 export const InvoicesAPI = {
     list: (params?: import('@/types/api').InvoiceFilters) => 
         fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params || {})}`),
-    create: (data: Record<string, unknown>) => fetchAPI<Invoice>('/invoices', {
+    create: (data: Partial<Invoice>) => fetchAPI<Invoice>('/invoices', {
         method: 'POST',
         body: JSON.stringify(data),
     }),
