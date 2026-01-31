@@ -17,7 +17,7 @@ const invoiceSchema = z.object({
   invoice_number: z.string().min(1, 'Invoice Number is required'),
   date: z.string().min(1, 'Date is required'),
   customer_id: z.string().min(1, 'Customer is required'),
-  status: z.enum(['Draft', 'Paid', 'Unpaid']),
+  status: z.enum(['draft', 'paid', 'unpaid']),
   discount: z.number().min(0, 'Min 0').optional(),
   items: z.array(z.object({
     id: z.string(),
@@ -60,7 +60,7 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
       invoice_number: `INV-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
       date: format(new Date(), 'yyyy-MM-dd'),
       customer_id: '',
-      status: 'Draft',
+      status: 'draft',
       discount: 0,
       items: [{ id: uuidv4(), description: '', quantity: 1, rate: 0, amount: 0 }],
       notes: '',
@@ -90,36 +90,36 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
   const total = Math.max(0, subTotal - watchDiscount);
 
   const onSubmit = (data: InvoiceFormValues) => {
-    const selectedCustomer = customers.find(c => c.id === data.customer_id);
-    
-    // Create the invoice object
-    const invoiceData: Invoice = {
-      id: initialData?.id || uuidv4(),
-      invoice_number: data.invoice_number,
-      date: data.date,
+    // Backend expects: customer_id, date, items [{description, quantity, price}], tax_rate, notes
+    // Backend auto-generates invoice_number and calculates totals
+    const apiItems = data.items.map(item => ({
+      description: item.description,
+      quantity: item.quantity,
+      price: item.rate, // Backend uses 'price', frontend form uses 'rate'
+    }));
+
+    // API payload matching backend CreateInvoiceRequest
+    const createPayload = {
       customer_id: data.customer_id,
-      customer_name: selectedCustomer?.name || 'Unknown',
-      customer_address: selectedCustomer?.address || '',
-      items: data.items.map(item => ({...item, id: item.id || uuidv4()})),
-      sub_total: subTotal,
-      discount: data.discount || 0,
-      tax_rate: 0,
-      tax_amount: 0,
-      currency: 'USD',
-      total,
+      date: data.date,
+      items: apiItems,
+      tax_rate: 0, // Can be made configurable in form later
+      notes: data.notes || '',
       status: data.status,
-      notes: data.notes,
+      discount: data.discount || 0,
     };
 
-    if (isEditing) {
+    if (isEditing && initialData?.id) {
+      // For update, we may need different payload structure
+      // Backend currently returns 501 for update, but keeping structure
       updateInvoiceMutation.mutate({
-        id: invoiceData.id,
-        data: invoiceData
+        id: initialData.id,
+        data: createPayload as unknown as Partial<Invoice>
       }, {
         onSuccess: () => router.push('/invoices')
       });
     } else {
-      createInvoiceMutation.mutate(invoiceData, {
+      createInvoiceMutation.mutate(createPayload as unknown as Omit<Invoice, 'id'>, {
         onSuccess: () => router.push('/invoices')
       });
     }
@@ -165,9 +165,9 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
                {...register('status')}
                className="flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
              >
-               <option value="Draft">Draft</option>
-               <option value="Unpaid">Unpaid</option>
-               <option value="Paid">Paid</option>
+               <option value="draft">Draft</option>
+               <option value="unpaid">Unpaid</option>
+               <option value="paid">Paid</option>
              </select>
           </div>
         </div>

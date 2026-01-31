@@ -5,9 +5,10 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEmployees, useCreateEmployee, useUpdateEmployee, useDeleteEmployee } from '@/hooks/api/useEmployees';
-import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Trash2, Edit2, X, Briefcase, Loader2, Phone, Mail, User, Filter } from 'lucide-react';
 import { Employee } from '@/types/api';
+import { useToast } from '@/components/ui/Toast';
 
 const employeeSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -27,8 +28,9 @@ export default function EmployeesPage() {
   const [limit] = useState(12);
   const [search, setSearch] = useState('');
   const [designation, setDesignation] = useState('');
+  const { showToast } = useToast();
 
-  const { data: employeesData, isLoading } = useEmployees({ page, limit, search, designation: designation || undefined });
+  const { data: employeesData, isLoading, refetch } = useEmployees({ page, limit, search, designation: designation || undefined });
   const createEmployeeMutation = useCreateEmployee();
   const updateEmployeeMutation = useUpdateEmployee();
   const deleteEmployeeMutation = useDeleteEmployee();
@@ -39,6 +41,7 @@ export default function EmployeesPage() {
   
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<EmployeeFormValues>({
     resolver: zodResolver(employeeSchema),
@@ -68,8 +71,22 @@ export default function EmployeesPage() {
   };
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this employee?')) {
-      deleteEmployeeMutation.mutate(id);
+    setDeleteId(id);
+  };
+  
+  const confirmDelete = () => {
+    if (deleteId) {
+      deleteEmployeeMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Employee deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete employee', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -84,9 +101,19 @@ export default function EmployeesPage() {
       updateEmployeeMutation.mutate({
         id: editingId,
         data: data,
-      }, { onSuccess: onCancel });
+      }, { 
+        onSuccess: () => {
+             onCancel();
+             // window.alert('Employee updated successfully');
+        } 
+      });
     } else {
-      createEmployeeMutation.mutate(data, { onSuccess: onCancel });
+      createEmployeeMutation.mutate(data, { 
+        onSuccess: () => {
+            onCancel();
+            // window.alert('Employee created successfully');
+        } 
+      });
     }
   };
 
@@ -268,6 +295,15 @@ export default function EmployeesPage() {
             )}
         </>
       )}
+
+        <AlertDialog 
+            isOpen={!!deleteId} 
+            onClose={() => setDeleteId(null)} 
+            onConfirm={confirmDelete}
+            title="Delete Employee"
+            description="Are you sure you want to delete this employee? This action cannot be undone."
+            isLoading={deleteEmployeeMutation.isPending}
+        />
     </div>
   );
 }

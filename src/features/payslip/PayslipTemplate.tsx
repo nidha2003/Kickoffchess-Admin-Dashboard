@@ -32,17 +32,13 @@ export default function PayslipTemplate({ payslip, employee, company }: PayslipT
        <div className="mb-12">
           {/* Logo */}
           <div className="mb-8">
-             {company.company_logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={company.company_logo} alt={company.company_name} className="h-12 object-contain" />
-             ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={LOGO_URL} alt="Kickoffchess Academy" className="h-12 object-contain" />
-             )}
+                 {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={LOGO_URL} alt="Kickoffchess Academy" className="h-14 object-contain" />
+             
           </div>
 
           <div className="flex items-center gap-4 mb-8">
-             <div className="w-16 h-8 bg-black"></div>
+             <div className="w-16 h-4 bg-black"></div>
              <h1 className="text-4xl font-bold uppercase tracking-wider">PAYSLIP</h1>
           </div>
 
@@ -81,13 +77,19 @@ export default function PayslipTemplate({ payslip, employee, company }: PayslipT
                 </tr>
              </thead>
              <tbody>
-                <tr className="border-b border-gray-100">
-                    <td className="py-2 text-sm text-gray-900">Total Hours Worked</td>
-                    <td className="py-2 text-sm font-bold text-gray-900 text-right">{payslip.hours_worked} Hours</td>
+                 <tr className="border-b border-gray-100">
+                    <td className="py-2 text-sm text-gray-900">Base Salary</td>
+                    <td className="py-2 text-sm font-bold text-gray-900 text-right">
+                      {formatAmount((payslip.total_wage || 0) - (payslip.incentives || 0) - (payslip.reimbursements || 0))}
+                    </td>
                 </tr>
                  <tr className="border-b border-gray-100">
-                    <td className="py-2 text-sm text-gray-900">Hourly Rate</td>
-                    <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(employee.hourly_rate)}</td>
+                    <td className="py-2 text-sm text-gray-900">Incentives / Bonus</td>
+                    <td className="py-2 text-sm font-bold text-green-600 text-right">+{formatAmount(payslip.incentives || 0)}</td>
+                </tr>
+                 <tr className="border-b border-gray-100">
+                    <td className="py-2 text-sm text-gray-900">Reimbursements</td>
+                    <td className="py-2 text-sm font-bold text-green-600 text-right">+{formatAmount(payslip.reimbursements || 0)}</td>
                 </tr>
                  <tr className="border-b border-gray-100">
                     <td className="py-2 text-sm text-gray-900">Payment Method</td>
@@ -138,10 +140,10 @@ export default function PayslipTemplate({ payslip, employee, company }: PayslipT
               </div>
               
               <div className="flex items-center gap-2">
-                  <span className="font-bold text-lg">🏠</span>
+                  <span className="font-bold text-lg">🌐</span>
                   <div>
-                      <div className="font-bold">Address</div>
-                      <div className="text-gray-900 lowercase">{company.company_address || "N/A"}</div>
+                      <div className="font-bold">Website</div>
+                      <div className="text-gray-900 lowercase">www.kickoffchess.com</div>
                   </div>
               </div>
           </div>

@@ -7,6 +7,7 @@ import { LayoutDashboard, FileText, UserCheck, Settings, Menu, Briefcase, Lucide
 import { clsx } from 'clsx';
 import { useState, useEffect } from 'react';
 import { useAppStore } from '@/store';
+import Image from 'next/image';
 
 const NavItem = ({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: React.ReactNode }) => {
   const pathname = usePathname();
@@ -92,9 +93,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       >
         <div className="h-full flex flex-col">
           <div className="p-6 border-b border-gray-100">
-            <h1 className="text-2xl font-bold text-black">
+            {/* <h1 className="text-2xl font-bold text-black">
               Kickoffchess
-            </h1>
+            </h1> */}
+            <Image src="/kickoffchess-logo.png" alt="Logo" width={150} height={100} preload  />
           </div>
 
           <nav className="flex-1 p-4 space-y-2 ">

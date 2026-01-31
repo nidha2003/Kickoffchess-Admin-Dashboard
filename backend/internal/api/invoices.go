@@ -190,8 +190,7 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 	_ = academyUUID.Scan(academyIDStr)
 	_ = invUUID.Scan(invIDStr)
 
-	// Fetch API - in ideal world, use JOIN query.
-	// Here: Two queries (or one if using pgx/scany)
+	// Fetch Invoice
 	inv, err := s.queries.GetInvoice(ctx, db.GetInvoiceParams{ID: invUUID, AcademyID: academyUUID})
 	if err != nil {
 		respondError(w, http.StatusNotFound, "Invoice not found")
@@ -199,17 +198,139 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	
 	// Fetch Items
-	items, _ := s.queries.GetInvoiceItems(ctx, db.GetInvoiceItemsParams{InvoiceID: invUUID, AcademyID: academyUUID})
+	dbItems, _ := s.queries.GetInvoiceItems(ctx, db.GetInvoiceItemsParams{InvoiceID: invUUID, AcademyID: academyUUID})
+
+	// Extract numeric values properly
+	subtotal, _ := inv.Subtotal.Float64Value()
+	taxRate, _ := inv.TaxRate.Float64Value()
+	taxAmount, _ := inv.TaxAmount.Float64Value()
+	discount, _ := inv.Discount.Float64Value()
+	total, _ := inv.Total.Float64Value()
+
+	// Transform items
+	items := []map[string]interface{}{}
+	for _, item := range dbItems {
+		qty, _ := item.Quantity.Float64Value()
+		price, _ := item.Price.Float64Value()
+		amount, _ := item.Amount.Float64Value()
+		items = append(items, map[string]interface{}{
+			"id":          item.ID,
+			"description": item.Description,
+			"quantity":    qty.Float64,
+			"rate":        price.Float64, // Frontend uses 'rate'
+			"amount":      amount.Float64,
+		})
+	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"invoice": inv,
-		"items":   items,
+		"id":             inv.ID,
+		"invoice_number": inv.Number,
+		"date":           inv.Date,
+		"customer_id":    inv.CustomerID,
+		"items":          items,
+		"sub_total":      subtotal.Float64,
+		"tax_rate":       taxRate.Float64,
+		"tax_amount":     taxAmount.Float64,
+		"discount":       discount.Float64,
+		"total":          total.Float64,
+		"notes":          inv.Notes.String,
+		"status":         inv.Status,
 	})
 }
 
 func (s *Server) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
-	// TODO: Implement invoice update
-	respondError(w, http.StatusNotImplemented, "Invoice update not yet implemented")
+	ctx := r.Context()
+	invoiceIDStr := chi.URLParam(r, "id")
+
+	var invoiceUUID pgtype.UUID
+	if err := invoiceUUID.Scan(invoiceIDStr); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid Invoice ID")
+		return
+	}
+
+	var req struct {
+		Status   string        `json:"status"`
+		Notes    string        `json:"notes"`
+		TaxRate  float64       `json:"tax_rate"`
+		Discount float64       `json:"discount"`
+		Items    []InvoiceItem `json:"items"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "Tx Failed")
+		return
+	}
+	defer tx.Rollback(ctx)
+	qtx := s.queries.WithTx(tx)
+
+	// Calculate totals
+	var subtotal float64
+	for _, item := range req.Items {
+		subtotal += item.Quantity * item.Price
+	}
+	taxAmount := subtotal * (req.TaxRate / 100)
+	total := subtotal - req.Discount + taxAmount
+
+	// Update invoice header
+	query := `UPDATE invoices SET status = $1, notes = $2, tax_rate = $3, discount = $4, subtotal = $5, tax_amount = $6, total = $7, updated_at = NOW() WHERE id = $8`
+	_, err = tx.Exec(ctx, query,
+		req.Status,
+		toText(req.Notes),
+		floatToNumeric(req.TaxRate),
+		floatToNumeric(req.Discount),
+		floatToNumeric(subtotal),
+		floatToNumeric(taxAmount),
+		floatToNumeric(total),
+		invoiceUUID,
+	)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "Failed to update invoice header: "+err.Error())
+		return
+	}
+
+	// Clear existing items
+	_, err = tx.Exec(ctx, "DELETE FROM invoice_items WHERE invoice_id = $1", invoiceUUID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "Failed to clear items: "+err.Error())
+		return
+	}
+
+	// Insert items
+	// Get AcademyID from context
+	academyIDStr := ctx.Value("academy_id").(string)
+	var academyUUID pgtype.UUID
+	_ = academyUUID.Scan(academyIDStr)
+
+	for _, item := range req.Items {
+		amount := item.Quantity * item.Price
+		_, err := qtx.CreateInvoiceItem(ctx, db.CreateInvoiceItemParams{
+			InvoiceID:   invoiceUUID,
+			AcademyID:   academyUUID,
+			Description: item.Description,
+			Quantity:    floatToNumeric(item.Quantity),
+			Price:       floatToNumeric(item.Price),
+			Amount:      floatToNumeric(amount),
+		})
+		if err != nil {
+			respondError(w, http.StatusInternalServerError, "Failed to insert item: "+err.Error())
+			return
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		respondError(w, http.StatusInternalServerError, "Commit Failed")
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"id":      invoiceUUID,
+		"message": "Invoice updated successfully",
+	})
 }
 
 func (s *Server) DeleteInvoice(w http.ResponseWriter, r *http.Request) {

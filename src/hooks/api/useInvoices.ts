@@ -25,9 +25,9 @@ export function useCreateInvoice() {
 
   return useMutation({
     mutationFn: (data: Omit<Invoice, 'id'>) => InvoicesAPI.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats }); // Invoices affect dashboard stats
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats }); // Invoices affect dashboard stats
     },
   });
 }
@@ -38,10 +38,10 @@ export function useUpdateInvoice() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Invoice> }) => 
       InvoicesAPI.update(id, data),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.detail(variables.id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats });
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.invoices.detail(variables.id) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats });
     },
   });
 }
@@ -51,9 +51,9 @@ export function useDeleteInvoice() {
 
   return useMutation({
     mutationFn: (id: string) => InvoicesAPI.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.stats });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.invoices.all, type: 'active' });
+      await queryClient.refetchQueries({ queryKey: queryKeys.dashboard.stats, type: 'active' });
     },
   });
 }

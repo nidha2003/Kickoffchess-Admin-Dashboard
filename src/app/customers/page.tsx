@@ -7,8 +7,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCustomers, useCreateCustomer, useUpdateCustomer, useDeleteCustomer } from '@/hooks/api/useCustomers';
 import { useServices } from '@/hooks/api/useServices';
 import { Customer } from '@/types/api';
+import { useToast } from '@/components/ui/Toast';
 
-import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Trash2, Edit2, X, User, Loader2 } from 'lucide-react';
 
 const customerSchema = z.object({
@@ -34,8 +35,9 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(12);
   const [search, setSearch] = useState('');
+  const { showToast } = useToast();
 
-  const { data: customerData, isLoading } = useCustomers({ page, limit, search });
+  const { data: customerData, isLoading, refetch } = useCustomers({ page, limit, search });
   const { data: servicesData } = useServices({ limit: 100 });
   
   const createCustomerMutation = useCreateCustomer();
@@ -44,6 +46,7 @@ export default function CustomersPage() {
 
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<CustomerFormValues>({
     resolver: zodResolver(customerSchema) as any,
@@ -79,8 +82,22 @@ export default function CustomersPage() {
   };
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this customer?')) {
-      deleteCustomerMutation.mutate(id);
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteId) {
+      deleteCustomerMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Customer deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete customer', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -95,9 +112,19 @@ export default function CustomersPage() {
       updateCustomerMutation.mutate({
         id: editingId,
         data: data,
-      }, { onSuccess: onCancel });
+      }, { 
+        onSuccess: () => {
+           onCancel();
+           // window.alert('Customer updated successfully');
+        }
+      });
     } else {
-      createCustomerMutation.mutate(data, { onSuccess: onCancel });
+      createCustomerMutation.mutate(data, { 
+        onSuccess: () => {
+           onCancel();
+           // window.alert('Customer created successfully');
+        }
+      });
     }
   };
 
@@ -279,6 +306,15 @@ export default function CustomersPage() {
           )}
         </>
       )}
+
+      <AlertDialog 
+        isOpen={!!deleteId} 
+        onClose={() => setDeleteId(null)} 
+        onConfirm={confirmDelete}
+        title="Delete Customer"
+        description="Are you sure you want to delete this customer? This action cannot be undone."
+        isLoading={deleteCustomerMutation.isPending}
+      />
     </div>
   );
 }

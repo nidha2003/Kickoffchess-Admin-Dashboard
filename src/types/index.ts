@@ -68,7 +68,7 @@ export interface Invoice {
   total: number;
   currency: string;
   notes?: string;
-  status: 'Draft' | 'Paid' | 'Unpaid';
+  status: 'draft' | 'paid' | 'unpaid';
 }
 
 export interface EarningsItem {

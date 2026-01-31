@@ -121,7 +121,8 @@ export interface Payslip {
   academy_id: string;
   employee_id: string;
   wage_period: string;
-  hours_worked: number;
+  incentives: number;
+  reimbursements: number;
   total_wage: number;
   payment_date: string;
   payment_method: string;

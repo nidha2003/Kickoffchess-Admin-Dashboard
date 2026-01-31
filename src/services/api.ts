@@ -43,7 +43,19 @@ async function fetchAPI<T>(endpoint: string, options: RequestInit = {}): Promise
         throw new Error(errorBody.error || `API Error: ${res.statusText}`);
     }
 
-    return res.json();
+    // Handle empty responses (e.g., 204 No Content for DELETE)
+    const contentLength = res.headers.get('content-length');
+    if (res.status === 204 || contentLength === '0') {
+        return undefined as T;
+    }
+
+    // Try to parse JSON, return undefined if empty
+    const text = await res.text();
+    if (!text) {
+        return undefined as T;
+    }
+    
+    return JSON.parse(text) as T;
 }
 
 // --- Auth API ---
@@ -97,8 +109,8 @@ export const CustomersAPI = {
 // --- Invoices API ---
 export const InvoicesAPI = {
     list: (params?: import('@/types/api').InvoiceFilters) => 
-        fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params as any || {})}`),
-    create: (data: Omit<Invoice, 'id'>) => fetchAPI<Invoice>('/invoices', {
+        fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params || {})}`),
+    create: (data: Record<string, unknown>) => fetchAPI<Invoice>('/invoices', {
         method: 'POST',
         body: JSON.stringify(data),
     }),

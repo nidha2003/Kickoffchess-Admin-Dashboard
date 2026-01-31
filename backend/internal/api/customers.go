@@ -239,7 +239,7 @@ func (s *Server) GetCustomer(w http.ResponseWriter, r *http.Request) {
 		id, academyId, serviceId pgtype.UUID
 		name string
 		email, lichessUsername, phone, address, parentName, country, timezone, whatsappNumber pgtype.Text
-		age int
+		age pgtype.Int4
 		createdAt, updatedAt pgtype.Timestamptz
 	)
 
@@ -250,8 +250,16 @@ func (s *Server) GetCustomer(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		respondError(w, http.StatusNotFound, "Customer not found")
+		respondError(w, http.StatusNotFound, "Customer not found: "+err.Error())
 		return
+	}
+
+	// Extract age value
+	var ageVal interface{}
+	if age.Valid {
+		ageVal = age.Int32
+	} else {
+		ageVal = nil
 	}
 
 	customer := map[string]interface{}{
@@ -263,7 +271,7 @@ func (s *Server) GetCustomer(w http.ResponseWriter, r *http.Request) {
 		"phone":            phone,
 		"address":          address,
 		"parent_name":      parentName,
-		"age":              age,
+		"age":              ageVal,
 		"country":          country,
 		"timezone":         timezone,
 		"whatsapp_number":  whatsappNumber,

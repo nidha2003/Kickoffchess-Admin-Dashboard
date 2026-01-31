@@ -24,8 +24,8 @@ export function useCreateEmployee() {
 
   return useMutation({
     mutationFn: (data: unknown) => EmployeesAPI.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
     },
   });
 }
@@ -36,9 +36,9 @@ export function useUpdateEmployee() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) => 
       EmployeesAPI.update(id, data),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.employees.detail(variables.id) });
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.employees.detail(variables.id) });
     },
   });
 }
@@ -49,7 +49,7 @@ export function useDeleteEmployee() {
   return useMutation({
     mutationFn: (id: string) => EmployeesAPI.delete(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
+      await queryClient.refetchQueries({ queryKey: queryKeys.employees.all, type: 'active' });
     },
   });
 }

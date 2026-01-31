@@ -44,17 +44,14 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
        <div className="mb-16">
           {/* Logo */}
           <div className="mb-12">
-             {company.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={company.logoUrl} alt={company.name} className="h-12 object-contain" />
-             ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={LOGO_URL} alt="Kickoffchess Academy" className="h-12 object-contain" />
-             )}
+             
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={LOGO_URL} alt="Kickoffchess Academy" className="h-14 object-contain" />
+             
           </div>
 
           <div className="flex items-center gap-4 mb-12">
-             <div className="w-16 h-8 bg-black"></div>
+             <div className="w-16 h-4 bg-black"></div>
              <h1 className="text-4xl font-bold uppercase tracking-wider">INVOICE</h1>
           </div>
 
@@ -101,7 +98,7 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
                       <td className="py-4 text-sm text-gray-900 align-top">{item.description}</td>
                       <td className="py-4 text-sm text-gray-900 align-top">
                          {/* Placeholder for Period logic if we had it, using current month as Example */}
-                         {format(new Date(invoice.date), "MMM''yy")}
+                         {format(invoiceDate, "MMM''yy")}
                       </td>
                       <td className="py-4 text-sm text-gray-900 align-top">One Month</td> 
                       <td className="py-4 pr-2 text-sm font-bold text-gray-900 text-right align-top">

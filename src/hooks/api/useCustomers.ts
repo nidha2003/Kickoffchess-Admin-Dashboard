@@ -36,9 +36,9 @@ export function useUpdateCustomer() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Customer> }) => 
       CustomersAPI.update(id, data),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(variables.id) });
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(variables.id) });
     },
   });
 }
@@ -49,7 +49,7 @@ export function useDeleteCustomer() {
   return useMutation({
     mutationFn: (id: string) => CustomersAPI.delete(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      await queryClient.refetchQueries({ queryKey: queryKeys.customers.all, type: 'active' });
     },
   });
 }

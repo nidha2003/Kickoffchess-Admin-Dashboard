@@ -4,9 +4,10 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useReports, useDeleteReport } from '@/hooks/api/useReports';
 import { useCustomers } from '@/hooks/api/useCustomers';
-import { Button, Card, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Card, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Eye, Edit2, Trash2, FileText, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { useToast } from '@/components/ui/Toast';
 
 import LichessReportGenerator from '@/features/reports/LichessReportGenerator';
 
@@ -14,10 +15,12 @@ export default function ReportsPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(12);
   const [search, setSearch] = useState('');
+  const { showToast } = useToast();
 
-  const { data: reportsData, isLoading: isReportsLoading } = useReports({ page, limit, search });
+  const { data: reportsData, isLoading: isReportsLoading, refetch } = useReports({ page, limit, search });
   const { data: customersData, isLoading: isCustomersLoading } = useCustomers();
   const deleteReportMutation = useDeleteReport();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const reports = reportsData?.data || [];
   const total = reportsData?.total || 0;
@@ -29,8 +32,22 @@ export default function ReportsPage() {
   };
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this report?')) {
-      deleteReportMutation.mutate(id);
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteId) {
+      deleteReportMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Report deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete report', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -118,6 +135,15 @@ export default function ReportsPage() {
           </>
         )}
       </div>
+
+      <AlertDialog 
+        isOpen={!!deleteId} 
+        onClose={() => setDeleteId(null)} 
+        onConfirm={confirmDelete}
+        title="Delete Report"
+        description="Are you sure you want to delete this report? This action cannot be undone."
+        isLoading={deleteReportMutation.isPending}
+      />
     </div>
   );
 }

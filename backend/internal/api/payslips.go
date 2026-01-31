@@ -12,7 +12,8 @@ import (
 type PayslipRequest struct {
 	EmployeeID     string  `json:"employee_id"`
 	WagePeriod     string  `json:"wage_period"`
-	HoursWorked    float64 `json:"hours_worked"`
+	Incentives     float64 `json:"incentives"`
+	Reimbursements float64 `json:"reimbursements"`
 	TotalWage      float64 `json:"total_wage"`
 	PaymentDate    string  `json:"payment_date"`
 	PaymentMethod  string  `json:"payment_method"`
@@ -40,15 +41,16 @@ func (s *Server) CreatePayslip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `INSERT INTO payslips (academy_id, employee_id, wage_period, hours_worked, total_wage, payment_date, payment_method, notes) 
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+	query := `INSERT INTO payslips (academy_id, employee_id, wage_period, incentives, reimbursements, total_wage, payment_date, payment_method, notes) 
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
 			  RETURNING id`
 
 	err := s.pool.QueryRow(ctx, query,
 		academyUUID,
 		employeeUUID,
 		req.WagePeriod,
-		req.HoursWorked,
+		req.Incentives,
+		req.Reimbursements,
 		req.TotalWage,
 		req.PaymentDate,
 		req.PaymentMethod,
@@ -64,7 +66,8 @@ func (s *Server) CreatePayslip(w http.ResponseWriter, r *http.Request) {
 		"id":             payslipID,
 		"employee_id":    employeeUUID,
 		"wage_period":    req.WagePeriod,
-		"hours_worked":   req.HoursWorked,
+		"incentives":     req.Incentives,
+		"reimbursements": req.Reimbursements,
 		"total_wage":     req.TotalWage,
 		"payment_date":   req.PaymentDate,
 		"payment_method": req.PaymentMethod,
@@ -129,7 +132,7 @@ func (s *Server) ListPayslips(w http.ResponseWriter, r *http.Request) {
 		"created_at":   "created_at",
 	}
 
-	query := "SELECT id, academy_id, employee_id, wage_period, hours_worked, total_wage, payment_date, payment_method, notes, created_at, updated_at " +
+	query := "SELECT id, academy_id, employee_id, wage_period, incentives, reimbursements, total_wage, payment_date, payment_method, notes, created_at, updated_at " +
 		baseQuery +
 		params.BuildOrderBySQL("created_at", allowedSortFields) +
 		params.BuildPaginationSQL()
@@ -145,16 +148,17 @@ func (s *Server) ListPayslips(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id, academyID, employeeID pgtype.UUID
 		var wagePeriod, paymentMethod, notes string
-		var hoursWorked, totalWage pgtype.Numeric
+		var incentives, reimbursements, totalWage pgtype.Numeric
 		var paymentDate pgtype.Date
 		var createdAt, updatedAt pgtype.Timestamptz
 
-		if err := rows.Scan(&id, &academyID, &employeeID, &wagePeriod, &hoursWorked, &totalWage, &paymentDate, &paymentMethod, &notes, &createdAt, &updatedAt); err != nil {
+		if err := rows.Scan(&id, &academyID, &employeeID, &wagePeriod, &incentives, &reimbursements, &totalWage, &paymentDate, &paymentMethod, &notes, &createdAt, &updatedAt); err != nil {
 			respondError(w, http.StatusInternalServerError, "Failed to scan payslip")
 			return
 		}
 
-		hours, _ := hoursWorked.Float64Value()
+		incentivesVal, _ := incentives.Float64Value()
+		reimbursementsVal, _ := reimbursements.Float64Value()
 		wage, _ := totalWage.Float64Value()
 
 		payslips = append(payslips, map[string]interface{}{
@@ -162,8 +166,9 @@ func (s *Server) ListPayslips(w http.ResponseWriter, r *http.Request) {
 			"academy_id":     academyID,
 			"employee_id":    employeeID,
 			"wage_period":    wagePeriod,
-			"hours_worked":   hours,
-			"total_wage":     wage,
+			"incentives":     incentivesVal.Float64,
+			"reimbursements": reimbursementsVal.Float64,
+			"total_wage":     wage.Float64,
 			"payment_date":   paymentDate,
 			"payment_method": paymentMethod,
 			"notes":          notes,
@@ -188,22 +193,23 @@ func (s *Server) GetPayslip(w http.ResponseWriter, r *http.Request) {
 
 	var id, academyID, employeeID pgtype.UUID
 	var wagePeriod, paymentMethod, notes string
-	var hoursWorked, totalWage pgtype.Numeric
+	var incentives, reimbursements, totalWage pgtype.Numeric
 	var paymentDate pgtype.Date
 	var createdAt, updatedAt pgtype.Timestamptz
 
-	query := `SELECT id, academy_id, employee_id, wage_period, hours_worked, total_wage, payment_date, payment_method, notes, created_at, updated_at 
+	query := `SELECT id, academy_id, employee_id, wage_period, incentives, reimbursements, total_wage, payment_date, payment_method, notes, created_at, updated_at 
 			  FROM payslips WHERE id = $1`
 
 	err := s.pool.QueryRow(ctx, query, payslipID).Scan(
-		&id, &academyID, &employeeID, &wagePeriod, &hoursWorked, &totalWage, &paymentDate, &paymentMethod, &notes, &createdAt, &updatedAt,
+		&id, &academyID, &employeeID, &wagePeriod, &incentives, &reimbursements, &totalWage, &paymentDate, &paymentMethod, &notes, &createdAt, &updatedAt,
 	)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "Payslip not found")
 		return
 	}
 
-	hours, _ := hoursWorked.Float64Value()
+	incentivesVal, _ := incentives.Float64Value()
+	reimbursementsVal, _ := reimbursements.Float64Value()
 	wage, _ := totalWage.Float64Value()
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -211,8 +217,9 @@ func (s *Server) GetPayslip(w http.ResponseWriter, r *http.Request) {
 		"academy_id":     academyID,
 		"employee_id":    employeeID,
 		"wage_period":    wagePeriod,
-		"hours_worked":   hours,
-		"total_wage":     wage,
+		"incentives":     incentivesVal.Float64,
+		"reimbursements": reimbursementsVal.Float64,
+		"total_wage":     wage.Float64,
 		"payment_date":   paymentDate,
 		"payment_method": paymentMethod,
 		"notes":          notes,
@@ -256,12 +263,13 @@ func (s *Server) UpdatePayslip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `UPDATE payslips SET wage_period = $1, hours_worked = $2, total_wage = $3, payment_date = $4, payment_method = $5, notes = $6, updated_at = NOW() 
-			  WHERE id = $7`
+	query := `UPDATE payslips SET wage_period = $1, incentives = $2, reimbursements = $3, total_wage = $4, payment_date = $5, payment_method = $6, notes = $7, updated_at = NOW() 
+			  WHERE id = $8`
 
 	_, err := s.pool.Exec(ctx, query,
 		req.WagePeriod,
-		req.HoursWorked,
+		req.Incentives,
+		req.Reimbursements,
 		req.TotalWage,
 		req.PaymentDate,
 		req.PaymentMethod,
@@ -274,17 +282,11 @@ func (s *Server) UpdatePayslip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Fetch updated to return? Or just return success. 
-	// The frontend hook typically invalidates query, so simple success is fine.
-	// But sticking to pattern, we can return the ID and updated fields.
-	
-	// We need employee_id and academy_id to match return struct if we want full object, 
-	// but we can just return what we have.
-	
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"id":             payslipID,
 		"wage_period":    req.WagePeriod,
-		"hours_worked":   req.HoursWorked,
+		"incentives":     req.Incentives,
+		"reimbursements": req.Reimbursements,
 		"total_wage":     req.TotalWage,
 		"payment_date":   req.PaymentDate,
 		"payment_method": req.PaymentMethod,

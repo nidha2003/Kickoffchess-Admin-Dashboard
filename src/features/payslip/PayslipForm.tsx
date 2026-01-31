@@ -9,14 +9,16 @@ import { useEmployees } from '@/hooks/api/useEmployees';
 import { useCreatePayslip, useUpdatePayslip } from '@/hooks/api/usePayslips';
 import { Button, Input, Label } from '@/components/ui';
 import { Save, Loader2 } from 'lucide-react';
-import { Payslip } from '@/types/api'; // Use API type
+import { Payslip } from '@/types/api';
 import { format } from 'date-fns';
 
 const payslipSchema = z.object({
   employee_id: z.string().min(1, 'Employee is required'),
   wage_period: z.string().min(1, 'Wage Period is required'),
   payment_date: z.string().min(1, 'Payment Date is required'),
-  hours_worked: z.number().min(0, 'Min 0'),
+  base_salary: z.number().min(0, 'Min 0'),
+  incentives: z.number().min(0, 'Min 0'),
+  reimbursements: z.number().min(0, 'Min 0'),
   total_wage: z.number().min(0, 'Min 0'),
   payment_method: z.string().min(1, 'Payment Method is required'),
   notes: z.string().optional(),
@@ -45,7 +47,9 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
         employee_id: initialData.employee_id,
         wage_period: initialData.wage_period,
         payment_date: initialData.payment_date ? format(new Date(initialData.payment_date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
-        hours_worked: initialData.hours_worked || 0,
+        base_salary: initialData.total_wage - (initialData.incentives || 0) - (initialData.reimbursements || 0),
+        incentives: initialData.incentives || 0,
+        reimbursements: initialData.reimbursements || 0,
         total_wage: initialData.total_wage || 0,
         payment_method: initialData.payment_method || 'Bank Transfer',
         notes: initialData.notes || '',
@@ -53,45 +57,47 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
       employee_id: '',
       wage_period: format(new Date(), 'MMMM yyyy'),
       payment_date: format(new Date(), 'yyyy-MM-dd'),
-      hours_worked: 160, // Default to approx standard month
+      base_salary: 0,
+      incentives: 0,
+      reimbursements: 0,
       total_wage: 0,
       payment_method: 'Bank Transfer',
       notes: '',
     },
   });
 
-  const watchEmployeeId = watch('employee_id');
-  const watchHoursWorked = watch('hours_worked');
+  const watchBaseSalary = watch('base_salary') || 0;
+  const watchIncentives = watch('incentives') || 0;
+  const watchReimbursements = watch('reimbursements') || 0;
   
-  // Auto-calculate wage if employee or hours change
+  // Auto-calculate total wage
   useEffect(() => {
-    if (watchEmployeeId && watchHoursWorked) {
-        const employee = employees.find(e => e.id === watchEmployeeId);
-        if (employee) {
-            const calculatedWage = (employee.hourly_rate || 0) * watchHoursWorked;
-            // Only set if user hasn't manually overridden it? 
-            // For simplicity, we auto-update. User can correct it if needed, but it might fight them.
-            // Better UX: Suggest it or just update. Let's update for now.
-             setValue('total_wage', Number(calculatedWage.toFixed(2)));
-        }
-    }
-  }, [watchEmployeeId, watchHoursWorked, employees, setValue]);
+    const calculatedTotal = watchBaseSalary + watchIncentives + watchReimbursements;
+    setValue('total_wage', Number(calculatedTotal.toFixed(2)));
+  }, [watchBaseSalary, watchIncentives, watchReimbursements, setValue]);
 
   const onSubmit = (data: PayslipFormValues) => {
-    // API expects snake_case which our schema uses.
-    
-    // Note: API CreatePayslip expects PayslipRequest struct json.
-    // keys: employee_id, wage_period, hours_worked, total_wage, payment_date, payment_method, notes
+    // Send only the fields expected by API (without base_salary which is calculated)
+    const payslipData = {
+      employee_id: data.employee_id,
+      wage_period: data.wage_period,
+      payment_date: data.payment_date,
+      incentives: data.incentives,
+      reimbursements: data.reimbursements,
+      total_wage: data.total_wage,
+      payment_method: data.payment_method,
+      notes: data.notes || '',
+    };
     
     if (isEditing && initialData) {
       updatePayslipMutation.mutate({
         id: initialData.id,
-        data: data
+        data: payslipData
       }, {
         onSuccess: () => router.push('/payslips')
       });
     } else {
-      createPayslipMutation.mutate(data, {
+      createPayslipMutation.mutate(payslipData, {
         onSuccess: () => router.push('/payslips')
       });
     }
@@ -146,15 +152,21 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
           </div>
 
           <div className="space-y-2">
-             <Label htmlFor="hours_worked">Hours Worked</Label>
-             <Input id="hours_worked" type="number" step="0.5" {...register('hours_worked', { valueAsNumber: true })} />
-             {errors.hours_worked && <p className="text-sm text-red-500">{errors.hours_worked.message}</p>}
+             <Label htmlFor="base_salary">Base Salary</Label>
+             <Input id="base_salary" type="number" step="0.01" {...register('base_salary', { valueAsNumber: true })} />
+             {errors.base_salary && <p className="text-sm text-red-500">{errors.base_salary.message}</p>}
           </div>
 
           <div className="space-y-2">
-             <Label htmlFor="total_wage">Total Wage</Label>
-             <Input id="total_wage" type="number" step="0.01" {...register('total_wage', { valueAsNumber: true })} />
-             {errors.total_wage && <p className="text-sm text-red-500">{errors.total_wage.message}</p>}
+             <Label htmlFor="incentives">Incentives / Bonus</Label>
+             <Input id="incentives" type="number" step="0.01" {...register('incentives', { valueAsNumber: true })} placeholder="Additional bonuses" />
+             {errors.incentives && <p className="text-sm text-red-500">{errors.incentives.message}</p>}
+          </div>
+
+          <div className="space-y-2">
+             <Label htmlFor="reimbursements">Reimbursements</Label>
+             <Input id="reimbursements" type="number" step="0.01" {...register('reimbursements', { valueAsNumber: true })} placeholder="Expense reimbursements" />
+             {errors.reimbursements && <p className="text-sm text-red-500">{errors.reimbursements.message}</p>}
           </div>
         </div>
       </div>
@@ -170,6 +182,18 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
         </div>
 
       <div className="w-full md:w-80 ml-auto space-y-4 bg-white p-6 rounded-xl border border-gray-200">
+         <div className="flex justify-between text-sm text-gray-500">
+            <span>Base Salary</span>
+            <span>{watchBaseSalary.toFixed(2)}</span>
+         </div>
+         <div className="flex justify-between text-sm text-gray-500">
+            <span>Incentives</span>
+            <span>+{watchIncentives.toFixed(2)}</span>
+         </div>
+         <div className="flex justify-between text-sm text-gray-500 border-b border-gray-100 pb-3">
+            <span>Reimbursements</span>
+            <span>+{watchReimbursements.toFixed(2)}</span>
+         </div>
          <div className="flex justify-between text-xl font-bold">
             <span>Total Pay</span>
             <span>{watch('total_wage')?.toFixed(2) || '0.00'}</span>
@@ -185,3 +209,4 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
     </form>
   );
 }
+

@@ -4,17 +4,20 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePayslips, useDeletePayslip } from '@/hooks/api/usePayslips';
 import { useEmployees } from '@/hooks/api/useEmployees';
-import { Button, Card, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Card, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Eye, Edit2, Trash2, FileText, Briefcase, Loader2, Filter } from 'lucide-react';
 import { format } from 'date-fns';
+import { useToast } from '@/components/ui/Toast';
 
 export default function PayslipsPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(12);
   const [search, setSearch] = useState('');
   const [employeeId, setEmployeeId] = useState<string | undefined>();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const { showToast } = useToast();
 
-  const { data: payslipsData, isLoading: isPayslipsLoading } = usePayslips({ page, limit, search, employee_id: employeeId || undefined });
+  const { data: payslipsData, isLoading: isPayslipsLoading, refetch } = usePayslips({ page, limit, search, employee_id: employeeId || undefined });
   const { data: employeesData, isLoading: isEmployeesLoading } = useEmployees({ limit: 100 });
   const deletePayslipMutation = useDeletePayslip();
   
@@ -34,8 +37,22 @@ export default function PayslipsPage() {
   };
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this payslip?')) {
-      deletePayslipMutation.mutate(id);
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteId) {
+      deletePayslipMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Payslip deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete payslip', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -125,8 +142,8 @@ export default function PayslipsPage() {
                         <Edit2 className="w-4 h-4" />
                       </Button>
                     </Link>
-                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-red-600" onClick={() => onDelete(payslip.id)}>
-                      <Trash2 className="w-4 h-4" />
+                    <Button variant="ghost" size="sm" className="text-gray-500 hover:text-red-600" onClick={() => onDelete(payslip.id)} disabled={deletePayslipMutation.isPending}>
+                      {deletePayslipMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                     </Button>
                   </div>
                 </CardContent>
@@ -143,6 +160,16 @@ export default function PayslipsPage() {
           </>
         )}
       </div>
+
+      <AlertDialog 
+        isOpen={!!deleteId} 
+        onClose={() => setDeleteId(null)} 
+        onConfirm={confirmDelete}
+        title="Delete Payslip"
+        description="Are you sure you want to delete this payslip? This action cannot be undone."
+        isLoading={deletePayslipMutation.isPending}
+      />
     </div>
   );
 }
+

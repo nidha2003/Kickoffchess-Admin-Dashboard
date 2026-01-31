@@ -5,9 +5,10 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useServices, useCreateService, useUpdateService, useDeleteService } from '@/hooks/api/useServices';
-import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Trash2, Edit2, X, Briefcase, Loader2 } from 'lucide-react';
 import { Service } from '@/types/api';
+import { useToast } from '@/components/ui/Toast';
 
 const serviceSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -22,8 +23,9 @@ export default function ServicesPage() {
   const [page, setPage] = useState(1);
   const [limit] = useState(12);
   const [search, setSearch] = useState('');
+  const { showToast } = useToast();
 
-  const { data: servicesData, isLoading } = useServices({ page, limit, search });
+  const { data: servicesData, isLoading, refetch } = useServices({ page, limit, search });
   const createServiceMutation = useCreateService();
   const updateServiceMutation = useUpdateService();
   const deleteServiceMutation = useDeleteService();
@@ -35,6 +37,7 @@ export default function ServicesPage() {
   
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm<ServiceFormValues>({
     resolver: zodResolver(serviceSchema),
@@ -56,8 +59,22 @@ export default function ServicesPage() {
   };
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this service?')) {
-      deleteServiceMutation.mutate(id);
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteId) {
+      deleteServiceMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Service deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete service', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -219,6 +236,15 @@ export default function ServicesPage() {
           )}
         </>
       )}
+
+      <AlertDialog 
+        isOpen={!!deleteId} 
+        onClose={() => setDeleteId(null)} 
+        onConfirm={confirmDelete}
+        title="Delete Service"
+        description="Are you sure you want to delete this service? This action cannot be undone."
+        isLoading={deleteServiceMutation.isPending}
+      />
     </div>
   );
 }

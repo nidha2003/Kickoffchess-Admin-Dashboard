@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useInvoices, useDeleteInvoice } from '@/hooks/api/useInvoices';
-import { Button, Card, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Button, Card, CardContent, SearchBar, Pagination, AlertDialog } from '@/components/ui';
 import { Plus, Eye, Edit2, Trash2, FileText, Loader2, Filter } from 'lucide-react';
 import { format } from 'date-fns';
 import { InvoiceFilters } from '@/types/api';
+import { useToast } from '@/components/ui/Toast';
 
 export default function InvoicesPage() {
   const [page, setPage] = useState(1);
@@ -15,8 +16,9 @@ export default function InvoicesPage() {
   const [status, setStatus] = useState<InvoiceFilters['status'] | undefined>();
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const { showToast } = useToast();
 
-  const { data: invoicesData, isLoading } = useInvoices({ 
+  const { data: invoicesData, isLoading, refetch } = useInvoices({ 
     page, 
     limit, 
     search, 
@@ -26,6 +28,7 @@ export default function InvoicesPage() {
   });
 
   const deleteInvoiceMutation = useDeleteInvoice();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   
   // Safe access to data array
   const invoices = invoicesData?.data || [];
@@ -33,8 +36,22 @@ export default function InvoicesPage() {
   const totalPages = invoicesData?.total_pages || 1;
 
   const onDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this invoice?')) {
-      deleteInvoiceMutation.mutate(id);
+    setDeleteId(id);
+  };
+
+  const confirmDelete = () => {
+    if (deleteId) {
+      deleteInvoiceMutation.mutate(deleteId, {
+        onSuccess: async () => {
+          await refetch();
+          showToast('Invoice deleted successfully', 'success');
+          setDeleteId(null);
+        },
+        onError: (error: Error) => {
+          showToast(error.message || 'Failed to delete invoice', 'error');
+          setDeleteId(null);
+        }
+      });
     }
   };
 
@@ -77,9 +94,9 @@ export default function InvoicesPage() {
                 onChange={handleStatusChange}
               >
                   <option value="All">All Status</option>
-                  <option value="Draft">Draft</option>
-                  <option value="Unpaid">Unpaid</option>
-                  <option value="Paid">Paid</option>
+                  <option value="draft">Draft</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="paid">Paid</option>
               </select>
            </div>
            
@@ -137,10 +154,10 @@ export default function InvoicesPage() {
                           {invoice.currency} {invoice.total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </p>
                       <span className={`text-xs px-2 py-1 rounded-full font-medium inline-block mt-1 ${
-                        invoice.status === 'Paid' ? 'bg-green-100 text-green-700' :
-                        invoice.status === 'Draft' ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-700'
+                        invoice.status === 'paid' ? 'bg-green-100 text-green-700' :
+                        invoice.status === 'draft' ? 'bg-gray-100 text-gray-700' : 'bg-red-100 text-red-700'
                       }`}>
-                        {invoice.status}
+                        <span className="capitalize">{invoice.status}</span>
                       </span>
                     </div>
 
@@ -174,6 +191,15 @@ export default function InvoicesPage() {
           </>
         )}
       </div>
+
+       <AlertDialog 
+        isOpen={!!deleteId} 
+        onClose={() => setDeleteId(null)} 
+        onConfirm={confirmDelete}
+        title="Delete Invoice"
+        description="Are you sure you want to delete this invoice? This action cannot be undone."
+        isLoading={deleteInvoiceMutation.isPending}
+      />
     </div>
   );
 }

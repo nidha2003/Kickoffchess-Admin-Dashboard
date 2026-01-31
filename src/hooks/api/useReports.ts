@@ -24,8 +24,8 @@ export function useCreateReport() {
 
   return useMutation({
     mutationFn: (data: unknown) => ReportsAPI.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
     },
   });
 }
@@ -35,9 +35,9 @@ export function useUpdateReport() {
 
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) => ReportsAPI.update(id, data), // Note: ReportsAPI might not have 'update' yet either? 
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.reports.detail(variables.id) });
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.reports.detail(variables.id) });
     },
   });
 }
@@ -48,7 +48,7 @@ export function useDeleteReport() {
   return useMutation({
     mutationFn: (id: string) => ReportsAPI.delete(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+      await queryClient.refetchQueries({ queryKey: queryKeys.reports.all, type: 'active' });
     },
   });
 }

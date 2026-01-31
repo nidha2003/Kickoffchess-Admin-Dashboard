@@ -17,7 +17,6 @@ export default function ViewReportPage() {
   const { data: report, isLoading: isReportLoading } = useReport(id);
   const { data: customerData, isLoading: isCustomerLoading } = useCustomer(report?.customer_id || '');
   const { data: settings, isLoading: isSettingsLoading } = useSettings();
-  
   const customer = customerData;
   const metrics = report?.metrics || {};
 
@@ -43,7 +42,7 @@ export default function ViewReportPage() {
       }))
     : [];
 
-  const companyLogo = settings?.company_logo || "/kickoffchess-logo.png";
+  const companyLogo = settings?.company_logo || "/logo.png";
   const companyName = settings?.company_name || "Kickoffchess Academy";
 
   return (
@@ -69,9 +68,9 @@ export default function ViewReportPage() {
                     <path d="M0,0 L100,0 L100,100 Z" fill="white" />
                 </svg>
             </div>
-            <div className="absolute top-6 left-12 flex items-center gap-4">
+            <div className="absolute top-6 left-8 flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {companyLogo && <img src={companyLogo} alt="Academy Logo" className="h-12 object-contain invert brightness-0" />}
+                {companyLogo && <img src={companyLogo} alt="Academy Logo" className="h-16 object-contain" />}
             </div>
             <div className="relative z-10 px-0 mt-8">
                 <p className="text-xs font-bold tracking-[0.3em] text-gray-400 uppercase mb-2">Student Performance Assessment</p>
@@ -193,7 +192,7 @@ export default function ViewReportPage() {
                            </thead>
                            <tbody className="divide-y divide-gray-100">
                                {metrics.recent_games.slice(0, 15).map((game: any, i: number) => {
-                                   const isWhite = game.players.white.user.id === metrics.profile?.id; // rough check
+                                   const isWhite = game.players?.white?.user?.id === metrics.profile?.id; // rough check
                                    // Note: API might not return user.id in list if anonymous? 
                                    // Better to use username check if available.
                                    // For now assuming we can determine.
@@ -203,10 +202,10 @@ export default function ViewReportPage() {
                                        <tr key={game.id || i} className="hover:bg-gray-50">
                                            <td className="p-3 text-gray-500">{new Date(game.createdAt).toLocaleDateString()}</td>
                                            <td className="p-3 font-medium">
-                                               {isWhite ? game.players.black.user?.name || 'Anon' : game.players.white.user?.name || 'Anon'}
+                                               {isWhite ? game.players?.black?.user?.name || 'Anon' : game.players?.white?.user?.name || 'Anon'}
                                            </td>
                                            <td className="p-3 text-gray-500">
-                                               {isWhite ? game.players.white.rating : game.players.black.rating}
+                                               {isWhite ? game.players?.white?.rating : game.players?.black?.rating}
                                            </td>
                                            <td className={`p-3 font-bold ${result === 'Win' ? 'text-green-600' : result === 'Loss' ? 'text-red-500' : 'text-gray-500'}`}>
                                                {result}

@@ -24,8 +24,8 @@ export function useCreateService() {
 
   return useMutation({
     mutationFn: (data: unknown) => ServicesAPI.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
     },
   });
 }
@@ -36,9 +36,9 @@ export function useUpdateService() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: unknown }) => 
       ServicesAPI.update(id, data),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.detail(variables.id) });
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.services.detail(variables.id) });
     },
   });
 }
@@ -48,8 +48,8 @@ export function useDeleteService() {
 
   return useMutation({
     mutationFn: (id: string) => ServicesAPI.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.services.all });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.services.all, type: 'active' });
     },
   });
 }
