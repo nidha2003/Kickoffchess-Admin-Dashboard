@@ -10,12 +10,18 @@ interface InvoiceTemplateProps {
 
 export default function InvoiceTemplate({ invoice, company }: InvoiceTemplateProps) {
   // Logic to determine currency based on customer address
-  const isIndia = invoice.customerAddress?.toLowerCase().includes('india');
+  const isIndia = invoice.customer_address?.toLowerCase().includes('india');
   const currencySymbol = isIndia ? '₹' : '$';
 
-  // Calculate Due Date (Invoice Date + 7 days as per plan/mockup logic)
-  const dueDate = addDays(new Date(invoice.date), 7);
-  
+   // Helper for safe dates
+   const safeDate = (dateStr: string | any) => {
+      const d = new Date(dateStr);
+      return isNaN(d.getTime()) ? new Date() : d;
+   };
+
+   const invoiceDate = safeDate(invoice.date);
+   const dueDate = addDays(invoiceDate, 7);
+
   // Format numbers with currency
   const formatAmount = (amount: number) => {
     return `${currencySymbol}${amount?.toFixed(2)}`;
@@ -26,7 +32,7 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
   const RIGHT_ART_URL = "/kca-knight.png"; // Top right decorative art
   const BOTTOM_ART_URL = "/kca-knight.png"; // Bottom left decorative art
 
-  return (
+   return (
     <div className="a4-page bg-white text-black p-12 font-sans relative">
        {/* Top Right Art Placeholder */}
        <div className="absolute top-0 right-0 w-32 h-32 overflow-hidden">
@@ -55,19 +61,19 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
           <div className="flex justify-between items-start">
              <div>
                 <span className="font-bold text-gray-900 block mb-1">To</span>
-                <h2 className="text-xl font-bold uppercase mb-1">{invoice.customerName}</h2>
+                <h2 className="text-xl font-bold uppercase mb-1">{invoice.customer_name}</h2>
                 <p className="text-gray-900 font-bold uppercase max-w-xs whitespace-pre-line">
-                   {invoice.customerAddress}
+                   {invoice.customer_address}
                 </p>
              </div>
              
              <div className="text-right min-w-[200px]">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                    <span className="font-bold text-gray-900 text-left">Invoice no :</span>
-                   <span className="font-bold text-gray-900 text-right">{invoice.invoiceNumber}</span>
+                   <span className="font-bold text-gray-900 text-right">{invoice.invoice_number}</span>
                    
                    <span className="text-gray-900 text-left font-semibold">Date :</span>
-                   <span className="text-gray-900 text-right">{format(new Date(invoice.date), 'd MMM yyyy')}</span>
+                   <span className="text-gray-900 text-right">{format(invoiceDate, 'd MMM yyyy')}</span>
                    
                    <span className="text-gray-900 text-left font-semibold">Due Date :</span>
                    <span className="text-gray-900 text-right">{format(dueDate, 'd MMM yyyy')}</span>
@@ -89,7 +95,7 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
                 </tr>
              </thead>
              <tbody className="border-b-2 border-gray-300">
-                {invoice.items.map((item, index) => (
+                {(invoice.items || []).map((item, index) => (
                    <tr key={index}>
                       <td className="py-4 pl-2 text-sm text-gray-900  align-top">{index + 1}</td>
                       <td className="py-4 text-sm text-gray-900 align-top">{item.description}</td>
@@ -112,7 +118,7 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
           <div className="w-80">
              <div className="flex justify-between py-1 px-4">
                 <span className="font-bold text-sm">Sub total</span>
-                <span className="font-bold text-sm">{formatAmount(invoice.subTotal)}</span>
+                <span className="font-bold text-sm">{formatAmount(invoice.sub_total)}</span>
              </div>
              <div className="flex justify-between py-1 px-4">
                 <span className="font-bold text-sm">Discount</span>
@@ -188,7 +194,7 @@ export default function InvoiceTemplate({ invoice, company }: InvoiceTemplatePro
        </div>
        
        <div className="text-[8px] text-center text-gray-700 mt-8 mb-4">
-          Thank you for joining Kickoffchess Academy — we&apos;re excited to see {invoice.customerName.split(' ')[0]} grow with every move! ♟️
+          Thank you for joining Kickoffchess Academy — we&apos;re excited to see {(invoice.customer_name || 'Student').split(' ')[0]} grow with every move! ♟️
        </div>
 
     </div>

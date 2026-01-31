@@ -2,20 +2,28 @@
 
 import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAppStore } from '@/store';
+import { useInvoice } from '@/hooks/api/useInvoices';
+import { useSettings } from '@/hooks/api/useSettings';
+import { useCustomer } from '@/hooks/api/useCustomers';
 import InvoiceTemplate from '@/features/invoice/InvoiceTemplate';
 import { Button } from '@/components/ui';
-import { Printer, ArrowLeft, Edit } from 'lucide-react';
+import { Printer, ArrowLeft, Edit, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ViewInvoicePage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-  const { invoices, companySettings, customers } = useAppStore();
   
-  const invoice = invoices.find(i => i.id === id);
-  const company = companySettings;
+  const { data: invoice, isLoading: isInvoiceLoading } = useInvoice(id);
+  const { data: company, isLoading: isSettingsLoading } = useSettings();
+  
+  // Conditionally fetch customer if invoice exists
+  const { data: customer } = useCustomer(invoice?.customer_id || '');
+
+  if (isInvoiceLoading || isSettingsLoading) {
+    return <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div>;
+  }
 
   if (!invoice) {
     return <div className="p-8 text-center">Invoice not found</div>;
@@ -32,8 +40,16 @@ export default function ViewInvoicePage() {
     );
   }
   
-  const customer = customers.find(c => c.id === invoice.customerId);
-
+  // Map API Settings to UI CompanySettings
+  const mappedCompany = {
+    name: company.company_name,
+    address: company.company_address,
+    email: company.company_email,
+    phone: company.company_phone,
+    logoUrl: company.company_logo,
+    website: '', // Not in API yet
+  };
+  
   const handlePrint = () => {
     window.print();
   };
@@ -60,7 +76,7 @@ export default function ViewInvoicePage() {
 
       {/* A4 Preview Container */}
       <div className="max-w-[210mm] mx-auto shadow-xl print:shadow-none print:w-full print:max-w-none">
-        <InvoiceTemplate invoice={invoice} company={company} customer={customer} />
+        <InvoiceTemplate invoice={invoice} company={mappedCompany} customer={customer} />
       </div>
     </div>
   );

@@ -4,11 +4,10 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useAppStore } from '@/store';
-import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent } from '@/components/ui';
-import { Plus, Trash2, Edit2, X, Briefcase } from 'lucide-react';
-import { Service } from '@/types';
-import { v4 as uuidv4 } from 'uuid';
+import { useServices, useCreateService, useUpdateService, useDeleteService } from '@/hooks/api/useServices';
+import { Button, Input, Label, Card, CardHeader, CardTitle, CardContent, SearchBar, Pagination } from '@/components/ui';
+import { Plus, Trash2, Edit2, X, Briefcase, Loader2 } from 'lucide-react';
+import { Service } from '@/types/api';
 
 const serviceSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -20,7 +19,20 @@ const serviceSchema = z.object({
 type ServiceFormValues = z.infer<typeof serviceSchema>;
 
 export default function ServicesPage() {
-  const { services, addService, updateService, deleteService } = useAppStore();
+  const [page, setPage] = useState(1);
+  const [limit] = useState(12);
+  const [search, setSearch] = useState('');
+
+  const { data: servicesData, isLoading } = useServices({ page, limit, search });
+  const createServiceMutation = useCreateService();
+  const updateServiceMutation = useUpdateService();
+  const deleteServiceMutation = useDeleteService();
+  
+  // Safe access
+  const services = servicesData?.data || [];
+  const total = servicesData?.total || 0;
+  const totalPages = servicesData?.total_pages || 1;
+  
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -39,13 +51,13 @@ export default function ServicesPage() {
     setValue('name', service.name);
     setValue('description', service.description || '');
     setValue('currency', service.currency);
-    setValue('basePrice', service.basePrice);
+    setValue('basePrice', service.base_price); // API uses snake_case, but let's check Service type import
     setIsEditing(true);
   };
 
   const onDelete = (id: string) => {
     if (confirm('Are you sure you want to delete this service?')) {
-      deleteService(id);
+      deleteServiceMutation.mutate(id);
     }
   };
 
@@ -56,19 +68,24 @@ export default function ServicesPage() {
   };
 
   const onSubmit = (data: ServiceFormValues) => {
+    const serviceData = {
+      name: data.name,
+      description: data.description,
+      currency: data.currency,
+      base_price: data.basePrice,
+    };
+
     if (editingId) {
-      updateService({
+      updateServiceMutation.mutate({
         id: editingId,
-        ...data,
-      });
+        data: serviceData,
+      }, { onSuccess: onCancel });
     } else {
-      addService({
-        id: uuidv4(),
-        ...data,
-      });
+      createServiceMutation.mutate(serviceData, { onSuccess: onCancel });
     }
-    onCancel();
   };
+  
+  const isMutating = createServiceMutation.isPending || updateServiceMutation.isPending || deleteServiceMutation.isPending;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -84,6 +101,16 @@ export default function ServicesPage() {
           </Button>
         )}
       </div>
+
+      {!isEditing && (
+        <SearchBar 
+          value={search} 
+          onChange={(val) => { setSearch(val); setPage(1); }} 
+          placeholder="Search services..." 
+        />
+      )}
+
+      {isLoading && <div className="text-center py-10"><Loader2 className="animate-spin w-8 h-8 mx-auto" /></div>}
 
       {isEditing && (
         <Card className="border-gray-200 shadow-md">
@@ -130,51 +157,68 @@ export default function ServicesPage() {
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
-                <Button type="submit">Save Service</Button>
+                <Button type="button" variant="outline" onClick={onCancel} disabled={isMutating}>Cancel</Button>
+                <Button type="submit" disabled={isMutating}>
+                  {isMutating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                  Save Service
+                </Button>
               </div>
             </form>
           </CardContent>
         </Card>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {services.map((service) => (
-          <Card key={service.id} className="hover:shadow-md transition-shadow">
-            <CardContent className="p-5">
-              <div className="flex justify-between items-start mb-2">
-                <div className="bg-gray-100 p-2 rounded-full text-black">
-                  <Briefcase size={20} />
-                </div>
-                <div className="flex gap-1">
-                  <button onClick={() => onEdit(service)} className="p-1.5 text-gray-400 hover:text-black rounded hover:bg-gray-100">
-                    <Edit2 size={16} />
-                  </button>
-                  <button onClick={() => onDelete(service.id)} className="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-50">
-                    <Trash2 size={16} />
-                  </button>
-                </div>
+      {!isEditing && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {services.map((service) => (
+              <Card key={service.id} className="hover:shadow-md transition-shadow">
+                <CardContent className="p-5">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="bg-gray-100 p-2 rounded-full text-black">
+                      <Briefcase size={20} />
+                    </div>
+                    <div className="flex gap-1">
+                      <button onClick={() => onEdit(service)} className="p-1.5 text-gray-400 hover:text-black rounded hover:bg-gray-100">
+                        <Edit2 size={16} />
+                      </button>
+                      <button onClick={() => onDelete(service.id)} className="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-50">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <h3 className="font-semibold text-gray-900 truncate" title={service.name}>{service.name}</h3>
+                  <p className="text-2xl font-bold text-gray-900 mt-2">
+                     {service.base_price.toLocaleString('en-US', { style: 'currency', currency: service.currency })}
+                  </p>
+                  {service.description && (
+                     <p className="text-sm text-gray-500 mt-1 truncate">{service.description}</p>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+            
+            {services.length === 0 && (
+              <div className="col-span-full py-12 text-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50">
+                <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                <p className="text-lg font-medium">No services found</p>
+                <p className="text-sm">Try adjusting your search or add a new service.</p>
               </div>
-              
-              <h3 className="font-semibold text-gray-900 truncate" title={service.name}>{service.name}</h3>
-              <p className="text-2xl font-bold text-gray-900 mt-2">
-                 {service.basePrice.toLocaleString('en-US', { style: 'currency', currency: service.currency })}
-              </p>
-              {service.description && (
-                 <p className="text-sm text-gray-500 mt-1 truncate">{service.description}</p>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-        
-        {services.length === 0 && !isEditing && (
-          <div className="col-span-full py-12 text-center text-gray-400 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50">
-            <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-20" />
-            <p className="text-lg font-medium">No services added</p>
-            <p className="text-sm">Add a service to offer.</p>
+            )}
           </div>
-        )}
-      </div>
+          
+          {services.length > 0 && (
+            <Pagination 
+              page={page} 
+              totalPages={totalPages} 
+              total={total} 
+              limit={limit} 
+              onPageChange={setPage} 
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

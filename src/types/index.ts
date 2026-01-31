@@ -18,15 +18,20 @@ export interface Service {
 
 export interface Customer {
   id: string;
+  academy_id: string;
   name: string;
-  address: string;
-  email?: string;
-  phone?: string;
+  address?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  lichess_username?: string | null;
+  parent_name?: string;
+  age?: number;
   country?: string;
   timezone?: string;
-  currency?: string;
-  serviceId?: string;
-  lichessUsername?: string;
+  whatsapp_number?: string;
+  service_id?: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Employee {
@@ -50,15 +55,18 @@ export interface InvoiceItem {
 
 export interface Invoice {
   id: string;
-  invoiceNumber: string;
+  invoice_number: string;
   date: string; // ISO Date
-  customerId: string;
-  customerName: string; // Snapshot
-  customerAddress: string; // Snapshot
-  items: InvoiceItem[];
-  subTotal: number;
-  discount: number; // New field
+  customer_id: string;
+  customer_name?: string; // From JOIN
+  customer_address?: string; // From JOIN
+  items?: InvoiceItem[];
+  sub_total: number;
+  tax_rate: number;
+  tax_amount: number;
+  discount: number;
   total: number;
+  currency: string;
   notes?: string;
   status: 'Draft' | 'Paid' | 'Unpaid';
 }
@@ -92,17 +100,15 @@ export interface Payslip {
 
 export interface ProgressReport {
   id: string;
-  customerId: string;
-  customerName: string;
-  reportDate: string; // ISO Date
-  title: string;
-  strengths: string[];
-  weaknesses: string[];
-  tacticsScore: number; // 0-10 or percentage
-  strategyScore: number;
-  endgameScore: number;
-  openingRepertoire: string; // Text description
-  instructorComments: string;
-  ratingHistory?: { date: string; rating: number }[];
-  gameStats?: { total: number; wins: number; losses: number; draws: number };
+  customer_id: string; // Changed from customerId to match API response
+  academy_id: string;
+  report_date: string; // ISO Date
+  progress_notes: string;
+  lichess_rating: number;
+  games_played: number;
+  improvements: string;
+  recommendations: string;
+  metrics?: any; // Rich Lichess Data (JSON)
+  created_at: string;
+  updated_at: string;
 }

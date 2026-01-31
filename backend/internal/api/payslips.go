@@ -239,3 +239,55 @@ func (s *Server) DeletePayslip(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (s *Server) UpdatePayslip(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	payslipIDStr := chi.URLParam(r, "id")
+
+	var payslipID pgtype.UUID
+	if err := payslipID.Scan(payslipIDStr); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid Payslip ID")
+		return
+	}
+
+	var req PayslipRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	query := `UPDATE payslips SET wage_period = $1, hours_worked = $2, total_wage = $3, payment_date = $4, payment_method = $5, notes = $6, updated_at = NOW() 
+			  WHERE id = $7`
+
+	_, err := s.pool.Exec(ctx, query,
+		req.WagePeriod,
+		req.HoursWorked,
+		req.TotalWage,
+		req.PaymentDate,
+		req.PaymentMethod,
+		req.Notes,
+		payslipID,
+	)
+
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "Failed to update payslip: "+err.Error())
+		return
+	}
+
+	// Fetch updated to return? Or just return success. 
+	// The frontend hook typically invalidates query, so simple success is fine.
+	// But sticking to pattern, we can return the ID and updated fields.
+	
+	// We need employee_id and academy_id to match return struct if we want full object, 
+	// but we can just return what we have.
+	
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"id":             payslipID,
+		"wage_period":    req.WagePeriod,
+		"hours_worked":   req.HoursWorked,
+		"total_wage":     req.TotalWage,
+		"payment_date":   req.PaymentDate,
+		"payment_method": req.PaymentMethod,
+		"notes":          req.Notes,
+	})
+}

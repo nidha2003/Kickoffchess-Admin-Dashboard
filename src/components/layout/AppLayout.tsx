@@ -32,7 +32,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
-  const { isAuthenticated, fetchCustomers, fetchInvoices, logout } = useAppStore();
+  const { isAuthenticated, logout } = useAppStore();
 
   useEffect(() => {
     if (!isAuthenticated && pathname !== '/login') {
@@ -42,12 +42,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (isAuthenticated && pathname === '/login') {
       router.push('/');
     }
-
-    if (isAuthenticated) {
-      fetchCustomers();
-      fetchInvoices();
-    }
-  }, [isAuthenticated, pathname, router, fetchCustomers, fetchInvoices]);
+  }, [isAuthenticated, pathname, router]);
 
   // Auto-logout logic
   useEffect(() => {

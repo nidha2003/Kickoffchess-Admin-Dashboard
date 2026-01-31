@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"invoice-generator-backend/internal/db"
@@ -65,6 +66,7 @@ func RegisterRoutes(r chi.Router, pool *pgxpool.Pool) {
 		r.Post("/", s.CreatePayslip)
 		r.Get("/", s.ListPayslips)
 		r.Get("/{id}", s.GetPayslip)
+		r.Put("/{id}", s.UpdatePayslip)
 		r.Delete("/{id}", s.DeletePayslip)
 	})
 
@@ -73,6 +75,7 @@ func RegisterRoutes(r chi.Router, pool *pgxpool.Pool) {
 		r.Post("/", s.CreateReport)
 		r.Get("/", s.ListReports)
 		r.Get("/{id}", s.GetReport)
+		r.Put("/{id}", s.UpdateReport)
 		r.Delete("/{id}", s.DeleteReport)
 	})
 
@@ -90,4 +93,8 @@ func respondJSON(w http.ResponseWriter, status int, payload interface{}) {
 
 func respondError(w http.ResponseWriter, status int, message string) {
 	respondJSON(w, status, map[string]string{"error": message})
+}
+
+func toText(s string) pgtype.Text {
+	return pgtype.Text{String: s, Valid: s != ""}
 }

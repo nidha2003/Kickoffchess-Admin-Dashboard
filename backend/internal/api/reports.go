@@ -9,17 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type ReportRequest struct {
-	CustomerID     string `json:"customer_id"`
-	ReportDate     string `json:"report_date"`
-	ProgressNotes  string `json:"progress_notes"`
-	LichessRating  int    `json:"lichess_rating"`
-	GamesPlayed    int    `json:"games_played"`
-	Improvements   string `json:"improvements"`
-	Recommendations string `json:"recommendations"`
+type CreateReportRequest struct {
+	CustomerID      string                 `json:"customer_id"`
+	ReportDate      string                 `json:"report_date"`
+	ProgressNotes   string                 `json:"progress_notes"`
+	LichessRating   int32                  `json:"lichess_rating"`
+	GamesPlayed     int32                  `json:"games_played"`
+	Improvements    string                 `json:"improvements"`
+	Recommendations string                 `json:"recommendations"`
+	Metrics         map[string]interface{} `json:"metrics"`
 }
 
 func (s *Server) CreateReport(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("CreateReport called") // Debug log
 	ctx := r.Context()
 	academyIDStr, ok := ctx.Value("academy_id").(string)
 	if !ok {
@@ -27,7 +29,7 @@ func (s *Server) CreateReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req ReportRequest
+	var req CreateReportRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondError(w, http.StatusBadRequest, "Invalid request body")
 		return
@@ -40,19 +42,22 @@ func (s *Server) CreateReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `INSERT INTO progress_reports (academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations) 
-			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
-			  RETURNING id`
+	// Safely Marshal metrics to JSON
+	metricsJSON, _ := json.Marshal(req.Metrics)
+
+	query := `INSERT INTO progress_reports (academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations, metrics) 
+			  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`
 
 	err := s.pool.QueryRow(ctx, query,
 		academyUUID,
 		customerUUID,
 		req.ReportDate,
-		req.ProgressNotes,
+		toText(req.ProgressNotes),
 		req.LichessRating,
 		req.GamesPlayed,
-		req.Improvements,
-		req.Recommendations,
+		toText(req.Improvements),
+		toText(req.Recommendations),
+		metricsJSON,
 	).Scan(&reportID)
 
 	if err != nil {
@@ -61,14 +66,7 @@ func (s *Server) CreateReport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]interface{}{
-		"id":               reportID,
-		"customer_id":      customerUUID,
-		"report_date":      req.ReportDate,
-		"progress_notes":   req.ProgressNotes,
-		"lichess_rating":   req.LichessRating,
-		"games_played":     req.GamesPlayed,
-		"improvements":     req.Improvements,
-		"recommendations":  req.Recommendations,
+		"id": reportID,
 	})
 }
 
@@ -136,7 +134,7 @@ func (s *Server) ListReports(w http.ResponseWriter, r *http.Request) {
 		"created_at":     "created_at",
 	}
 
-	query := "SELECT id, academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations, created_at, updated_at " +
+	query := "SELECT id, academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations, metrics, created_at, updated_at " +
 		baseQuery +
 		params.BuildOrderBySQL("report_date", allowedSortFields) +
 		params.BuildPaginationSQL()
@@ -152,13 +150,19 @@ func (s *Server) ListReports(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id, academyID, customerID pgtype.UUID
 		var reportDate pgtype.Date
-		var progressNotes, improvements, recommendations string
+		var progressNotes, improvements, recommendations pgtype.Text
 		var lichessRating, gamesPlayed int32
+		var metrics []byte // JSONB comes as []byte
 		var createdAt, updatedAt pgtype.Timestamptz
 
-		if err := rows.Scan(&id, &academyID, &customerID, &reportDate, &progressNotes, &lichessRating, &gamesPlayed, &improvements, &recommendations, &createdAt, &updatedAt); err != nil {
-			respondError(w, http.StatusInternalServerError, "Failed to scan report")
+		if err := rows.Scan(&id, &academyID, &customerID, &reportDate, &progressNotes, &lichessRating, &gamesPlayed, &improvements, &recommendations, &metrics, &createdAt, &updatedAt); err != nil {
+			respondError(w, http.StatusInternalServerError, "Failed to scan report: " + err.Error())
 			return
+		}
+
+		var metricsMap map[string]interface{}
+		if len(metrics) > 0 {
+			_ = json.Unmarshal(metrics, &metricsMap)
 		}
 
 		reports = append(reports, map[string]interface{}{
@@ -166,11 +170,12 @@ func (s *Server) ListReports(w http.ResponseWriter, r *http.Request) {
 			"academy_id":       academyID,
 			"customer_id":      customerID,
 			"report_date":      reportDate,
-			"progress_notes":   progressNotes,
+			"progress_notes":   progressNotes.String,
 			"lichess_rating":   lichessRating,
 			"games_played":     gamesPlayed,
-			"improvements":     improvements,
-			"recommendations":  recommendations,
+			"improvements":     improvements.String,
+			"recommendations":  recommendations.String,
+			"metrics":          metricsMap,
 			"created_at":       createdAt,
 			"updated_at":       updatedAt,
 		})
@@ -192,19 +197,25 @@ func (s *Server) GetReport(w http.ResponseWriter, r *http.Request) {
 
 	var id, academyID, customerID pgtype.UUID
 	var reportDate pgtype.Date
-	var progressNotes, improvements, recommendations string
+	var progressNotes, improvements, recommendations pgtype.Text
 	var lichessRating, gamesPlayed int32
+	var metrics []byte
 	var createdAt, updatedAt pgtype.Timestamptz
 
-	query := `SELECT id, academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations, created_at, updated_at 
+	query := `SELECT id, academy_id, customer_id, report_date, progress_notes, lichess_rating, games_played, improvements, recommendations, metrics, created_at, updated_at 
 			  FROM progress_reports WHERE id = $1`
 
 	err := s.pool.QueryRow(ctx, query, reportID).Scan(
-		&id, &academyID, &customerID, &reportDate, &progressNotes, &lichessRating, &gamesPlayed, &improvements, &recommendations, &createdAt, &updatedAt,
+		&id, &academyID, &customerID, &reportDate, &progressNotes, &lichessRating, &gamesPlayed, &improvements, &recommendations, &metrics, &createdAt, &updatedAt,
 	)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "Report not found")
 		return
+	}
+
+	var metricsMap map[string]interface{}
+	if len(metrics) > 0 {
+		_ = json.Unmarshal(metrics, &metricsMap)
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
@@ -212,11 +223,12 @@ func (s *Server) GetReport(w http.ResponseWriter, r *http.Request) {
 		"academy_id":       academyID,
 		"customer_id":      customerID,
 		"report_date":      reportDate,
-		"progress_notes":   progressNotes,
+		"progress_notes":   progressNotes.String,
 		"lichess_rating":   lichessRating,
 		"games_played":     gamesPlayed,
-		"improvements":     improvements,
-		"recommendations":  recommendations,
+		"improvements":     improvements.String,
+		"recommendations":  recommendations.String,
+		"metrics":          metricsMap,
 		"created_at":       createdAt,
 		"updated_at":       updatedAt,
 	})
@@ -239,4 +251,62 @@ func (s *Server) DeleteReport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type UpdateReportRequest struct {
+	ProgressNotes   string                 `json:"progress_notes"`
+	LichessRating   int32                  `json:"lichess_rating"`
+	GamesPlayed     int32                  `json:"games_played"`
+	Improvements    string                 `json:"improvements"`
+	Recommendations string                 `json:"recommendations"`
+	Metrics         map[string]interface{} `json:"metrics"`
+}
+
+func (s *Server) UpdateReport(w http.ResponseWriter, r *http.Request) {
+	reportIDStr := chi.URLParam(r, "id")
+	var reportID pgtype.UUID
+	if err := reportID.Scan(reportIDStr); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid Report ID")
+		return
+	}
+
+	var req UpdateReportRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	academyID := r.Context().Value("academy_id").(string)
+	academyUUID := pgtype.UUID{}
+	_ = academyUUID.Scan(academyID)
+	// Safely Marshal metrics to JSON
+	metricsJSON, _ := json.Marshal(req.Metrics)
+
+	query := `UPDATE progress_reports 
+			  SET progress_notes = $1, lichess_rating = $2, games_played = $3, improvements = $4, recommendations = $5, metrics = $6
+			  WHERE id = $7 AND academy_id = $8`
+
+	cmd, err := s.pool.Exec(r.Context(), query,
+		toText(req.ProgressNotes),
+		req.LichessRating,
+		req.GamesPlayed,
+		toText(req.Improvements),
+		toText(req.Recommendations),
+		metricsJSON,
+		reportID,
+		academyUUID,
+	)
+
+	if err != nil {
+		fmt.Printf("DB Error: %v\n", err) // Debug log
+		respondError(w, http.StatusInternalServerError, "Failed to update report")
+		return
+	}
+
+	if cmd.RowsAffected() == 0 {
+		respondError(w, http.StatusNotFound, "Report not found or not authorized")
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]string{"status": "updated"})
 }

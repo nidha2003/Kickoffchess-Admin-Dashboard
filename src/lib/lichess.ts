@@ -70,18 +70,15 @@ export const LichessService = {
         return fetchWithRetry(`${BASE_URL}/user/${username}`);
     },
 
-    async getUserRatingHistory(username: string) {
+    async getUserRatingHistory(username: string): Promise<any[]> {
         return fetchWithRetry(`${BASE_URL}/user/${username}/rating-history`);
     },
 
+    async getUserPerformance(username: string, perfType: string): Promise<any> {
+         return fetchWithRetry(`${BASE_URL}/user/${username}/perf/${perfType}`);
+    },
+
     async getUserGames(username: string, nb = 50): Promise<LichessGame[]> {
-        // ndjson format handling is complex, for simple V1 lets use standard json if small count
-        // OR use the /api/games/user endpoint with standard params
-        // Note: Lichess games endpoint often returns NDJSON. 
-        // For simplicity in this V1, let's assume we fetch recent games list.
-        // Actually, fetching NDJSON in browser requires streaming reader. 
-        // To simplify, we will try to set header Accept: application/json or fallback to text parsing.
-        
         try {
             const response = await fetch(`${BASE_URL}/games/user/${username}?max=${nb}&perfType=blitz,rapid,classical`, {
                  headers: { 'Accept': 'application/x-ndjson' }

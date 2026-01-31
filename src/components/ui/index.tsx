@@ -1,3 +1,5 @@
+export * from './SearchBar';
+export * from './Pagination';
 import React from "react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";

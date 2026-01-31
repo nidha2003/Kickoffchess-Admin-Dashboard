@@ -9,7 +9,9 @@ import (
 type DashboardStats struct {
 	TotalCustomers    int     `json:"total_customers"`
 	TotalInvoices     int     `json:"total_invoices"`
+	TotalEmployees    int     `json:"total_employees"`
 	TotalRevenue      float64 `json:"total_revenue"`
+	PendingAmount     float64 `json:"pending_amount"`
 	PendingInvoices   int     `json:"pending_invoices"`
 	PaidInvoices      int     `json:"paid_invoices"`
 	OverdueInvoices   int     `json:"overdue_invoices"`
@@ -36,6 +38,12 @@ func (s *Server) GetDashboardStats(w http.ResponseWriter, r *http.Request) {
 		academyUUID,
 	).Scan(&stats.TotalCustomers)
 
+	// Total employees
+	_ = s.pool.QueryRow(ctx, 
+		"SELECT COUNT(*) FROM employees WHERE academy_id = $1", 
+		academyUUID,
+	).Scan(&stats.TotalEmployees)
+
 	// Total invoices
 	_ = s.pool.QueryRow(ctx, 
 		"SELECT COUNT(*) FROM invoices WHERE academy_id = $1", 
@@ -51,6 +59,17 @@ func (s *Server) GetDashboardStats(w http.ResponseWriter, r *http.Request) {
 	if totalRevenue.Valid {
 		float8Val, _ := totalRevenue.Float64Value()
 		stats.TotalRevenue = float8Val.Float64
+	}
+
+	// Pending Amount (sum of unpaid invoices)
+	var pendingAmount pgtype.Numeric
+	_ = s.pool.QueryRow(ctx, 
+		"SELECT COALESCE(SUM(total), 0) FROM invoices WHERE academy_id = $1 AND status = 'unpaid'", 
+		academyUUID,
+	).Scan(&pendingAmount)
+	if pendingAmount.Valid {
+		float8Val, _ := pendingAmount.Float64Value()
+		stats.PendingAmount = float8Val.Float64
 	}
 
 	// Invoice counts by status

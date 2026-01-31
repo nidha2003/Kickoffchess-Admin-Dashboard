@@ -1,6 +1,12 @@
 -- name: CreateCustomer :one
-INSERT INTO customers (academy_id, name, email, lichess_username, phone, address)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO customers (
+    academy_id, name, email, lichess_username, phone, address, 
+    parent_name, age, country, timezone, whatsapp_number, service_id
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6, 
+    $7, $8, $9, $10, $11, $12
+)
 RETURNING *;
 
 -- name: GetCustomer :one

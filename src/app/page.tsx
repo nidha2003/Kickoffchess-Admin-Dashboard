@@ -2,25 +2,38 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useAppStore } from '@/store';
+import { useDashboardStats } from '@/hooks/api/useDashboard';
+import { useInvoices } from '@/hooks/api/useInvoices';
+import { useSettings } from '@/hooks/api/useSettings';
 import { Card, CardContent, Button } from '@/components/ui';
-import { FileText, UserCheck, TrendingUp, AlertCircle, Plus, ArrowRight } from 'lucide-react';
+import { FileText, UserCheck, TrendingUp, AlertCircle, Plus, ArrowRight, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function DashboardPage() {
-  const { invoices, customers, employees, companySettings } = useAppStore();
+  const { data: stats, isLoading: statsLoading } = useDashboardStats();
+  const { data: invoiceData, isLoading: invoicesLoading } = useInvoices({ limit: 5, sort_by: 'date', order: 'desc' });
+  const { data: settings, isLoading: settingsLoading } = useSettings();
 
-  const totalInvoices = invoices?.length || 0;
-  const totalRevenue = Array.isArray(invoices) ? invoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0) : 0;
-  const pendingAmount = Array.isArray(invoices)
-    ? invoices
-        .filter(i => i.status === 'Unpaid' || i.status === 'Draft')
-        .reduce((sum, inv) => sum + (Number(inv.total) || 0), 0)
-    : 0;
+  const isLoading = statsLoading || invoicesLoading || settingsLoading;
 
-  const recentInvoices = Array.isArray(invoices) ? [...invoices]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5) : [];
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center h-[calc(100vh-100px)]">
+        <Loader2 className="animate-spin w-10 h-10 text-gray-400" />
+      </div>
+    );
+  }
+
+  const totalInvoices = stats?.total_invoices || 0;
+  const totalRevenue = stats?.total_revenue || 0;
+  // Use pending_amount if available, otherwise fallback to 0. 
+  // Make sure to update the type in frontend and backend to match.
+  const pendingAmount = stats?.pending_amount || 0;
+  const totalEmployees = stats?.total_employees || 0;
+  const totalCustomers = stats?.total_customers || 0;
+
+  const recentInvoices = invoiceData?.data || [];
+  const companySettings = settings;
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
@@ -96,7 +109,7 @@ export default function DashboardPage() {
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-sm font-medium text-gray-700">Employees</p>
-                <h3 className="text-2xl font-bold mt-2">{employees.length}</h3>
+                <h3 className="text-2xl font-bold mt-2">{totalEmployees}</h3>
               </div>
               <div className="bg-green-100 p-2 rounded-lg text-green-600">
                 <UserCheck size={20} />
@@ -130,8 +143,8 @@ export default function DashboardPage() {
                           <FileText className="text-gray-500 w-5 h-5" />
                        </div>
                        <div>
-                          <p className="font-semibold text-gray-900">{inv.invoiceNumber}</p>
-                          <p className="text-xs text-gray-500">{inv.customerName}</p>
+                          <p className="font-semibold text-gray-900">{inv.invoice_number}</p>
+                          <p className="text-xs text-gray-500">{inv.customer_name}</p>
                        </div>
                     </div>
                     <div className="text-right">
@@ -154,16 +167,16 @@ export default function DashboardPage() {
               <CardContent className="p-6 space-y-4">
                  <h3 className="font-bold text-lg">Setup Checklist</h3>
                  <ul className="space-y-3 text-sm">
-                    <li className={`flex items-center gap-2 ${customers.length > 0 ? 'text-indigo-100 line-through' : 'text-white'}`}>
-                       <div className={`w-2 h-2 rounded-full ${customers.length > 0 ? 'bg-indigo-300' : 'bg-white'}`}></div>
+                    <li className={`flex items-center gap-2 ${totalCustomers > 0 ? 'text-indigo-100 line-through' : 'text-white'}`}>
+                       <div className={`w-2 h-2 rounded-full ${totalCustomers > 0 ? 'bg-indigo-300' : 'bg-white'}`}></div>
                        Add your first Customer
                     </li>
                     <li className={`flex items-center gap-2 ${companySettings ? 'text-indigo-100 line-through' : 'text-white'}`}>
                        <div className={`w-2 h-2 rounded-full ${companySettings ? 'bg-indigo-300' : 'bg-white'}`}></div>
                        Configure Company Settings
                     </li>
-                    <li className={`flex items-center gap-2 ${employees.length > 0 ? 'text-indigo-100 line-through' : 'text-white'}`}>
-                       <div className={`w-2 h-2 rounded-full ${employees.length > 0 ? 'bg-indigo-300' : 'bg-white'}`}></div>
+                    <li className={`flex items-center gap-2 ${totalEmployees > 0 ? 'text-indigo-100 line-through' : 'text-white'}`}>
+                       <div className={`w-2 h-2 rounded-full ${totalEmployees > 0 ? 'bg-indigo-300' : 'bg-white'}`}></div>
                        Add Employees for Payslips
                     </li>
                  </ul>

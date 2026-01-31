@@ -15,6 +15,9 @@ type EmployeeRequest struct {
 	Phone       string  `json:"phone"`
 	Designation string  `json:"designation"`
 	HourlyRate  float64 `json:"hourly_rate"`
+	PAN         string  `json:"pan"`
+	BankAccount string  `json:"bank_account"`
+	IFSC        string  `json:"ifsc"`
 }
 
 func (s *Server) CreateEmployee(w http.ResponseWriter, r *http.Request) {
@@ -34,17 +37,26 @@ func (s *Server) CreateEmployee(w http.ResponseWriter, r *http.Request) {
 	var academyUUID, employeeID pgtype.UUID
 	_ = academyUUID.Scan(academyIDStr)
 
-	query := `INSERT INTO employees (academy_id, name, email, phone, designation, hourly_rate) 
-			  VALUES ($1, $2, $3, $4, $5, $6) 
-			  RETURNING id`
+	// Helpers
+	toText := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+	query := `INSERT INTO employees (
+		academy_id, name, email, phone, designation, hourly_rate, 
+		pan, bank_account, ifsc
+	) VALUES (
+		$1, $2, $3, $4, $5, $6, $7, $8, $9
+	) RETURNING id`
 	
 	err := s.pool.QueryRow(ctx, query,
 		academyUUID,
 		req.Name,
-		req.Email,
-		req.Phone,
-		req.Designation,
+		toText(req.Email),
+		toText(req.Phone),
+		toText(req.Designation),
 		req.HourlyRate,
+		toText(req.PAN),
+		toText(req.BankAccount),
+		toText(req.IFSC),
 	).Scan(&employeeID)
 
 	if err != nil {
@@ -53,12 +65,15 @@ func (s *Server) CreateEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondJSON(w, http.StatusCreated, map[string]interface{}{
-		"id":          employeeID,
-		"name":        req.Name,
-		"email":       req.Email,
-		"phone":       req.Phone,
-		"designation": req.Designation,
-		"hourly_rate": req.HourlyRate,
+		"id":           employeeID,
+		"name":         req.Name,
+		"email":        req.Email,
+		"phone":        req.Phone,
+		"designation":  req.Designation,
+		"hourly_rate":  req.HourlyRate,
+		"pan":          req.PAN,
+		"bank_account": req.BankAccount,
+		"ifsc":         req.IFSC,
 	})
 }
 
@@ -109,7 +124,7 @@ func (s *Server) ListEmployees(w http.ResponseWriter, r *http.Request) {
 		"created_at":  "created_at",
 	}
 
-	query := "SELECT id, academy_id, name, email, phone, designation, hourly_rate, created_at, updated_at " +
+	query := "SELECT id, academy_id, name, email, phone, designation, hourly_rate, pan, bank_account, ifsc, created_at, updated_at " +
 		baseQuery +
 		params.BuildOrderBySQL("created_at", allowedSortFields) +
 		params.BuildPaginationSQL()
@@ -124,26 +139,30 @@ func (s *Server) ListEmployees(w http.ResponseWriter, r *http.Request) {
 	employees := []map[string]interface{}{}
 	for rows.Next() {
 		var id, academyID pgtype.UUID
-		var name, email, phone, designation string
+		var name string
+		var email, phone, designation, pan, bankAccount, ifsc pgtype.Text
 		var hourlyRate pgtype.Numeric
 		var createdAt, updatedAt pgtype.Timestamptz
 
-		if err := rows.Scan(&id, &academyID, &name, &email, &phone, &designation, &hourlyRate, &createdAt, &updatedAt); err != nil {
-			respondError(w, http.StatusInternalServerError, "Failed to scan employee")
+		if err := rows.Scan(&id, &academyID, &name, &email, &phone, &designation, &hourlyRate, &pan, &bankAccount, &ifsc, &createdAt, &updatedAt); err != nil {
+			respondError(w, http.StatusInternalServerError, "Failed to scan employee: " + err.Error())
 			return
 		}
 
 		rate, _ := hourlyRate.Float64Value()
 		employees = append(employees, map[string]interface{}{
-			"id":          id,
-			"academy_id":  academyID,
-			"name":        name,
-			"email":       email,
-			"phone":       phone,
-			"designation": designation,
-			"hourly_rate": rate,
-			"created_at":  createdAt,
-			"updated_at":  updatedAt,
+			"id":           id,
+			"academy_id":   academyID,
+			"name":         name,
+			"email":        email,
+			"phone":        phone,
+			"designation":  designation,
+			"hourly_rate":  rate,
+			"pan":          pan,
+			"bank_account": bankAccount,
+			"ifsc":         ifsc,
+			"created_at":   createdAt,
+			"updated_at":   updatedAt,
 		})
 	}
 
@@ -162,15 +181,16 @@ func (s *Server) GetEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var id, academyID pgtype.UUID
-	var name, email, phone, designation string
+	var name string
+	var email, phone, designation, pan, bankAccount, ifsc pgtype.Text
 	var hourlyRate pgtype.Numeric
 	var createdAt, updatedAt pgtype.Timestamptz
 
-	query := `SELECT id, academy_id, name, email, phone, designation, hourly_rate, created_at, updated_at 
+	query := `SELECT id, academy_id, name, email, phone, designation, hourly_rate, pan, bank_account, ifsc, created_at, updated_at 
 			  FROM employees WHERE id = $1`
 
 	err := s.pool.QueryRow(ctx, query, employeeID).Scan(
-		&id, &academyID, &name, &email, &phone, &designation, &hourlyRate, &createdAt, &updatedAt,
+		&id, &academyID, &name, &email, &phone, &designation, &hourlyRate, &pan, &bankAccount, &ifsc, &createdAt, &updatedAt,
 	)
 	if err != nil {
 		respondError(w, http.StatusNotFound, "Employee not found")
@@ -179,15 +199,18 @@ func (s *Server) GetEmployee(w http.ResponseWriter, r *http.Request) {
 
 	rate, _ := hourlyRate.Float64Value()
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"id":          id,
-		"academy_id":  academyID,
-		"name":        name,
-		"email":       email,
-		"phone":       phone,
-		"designation": designation,
-		"hourly_rate": rate,
-		"created_at":  createdAt,
-		"updated_at":  updatedAt,
+		"id":           id,
+		"academy_id":   academyID,
+		"name":         name,
+		"email":        email,
+		"phone":        phone,
+		"designation":  designation,
+		"hourly_rate":  rate,
+		"pan":          pan,
+		"bank_account": bankAccount,
+		"ifsc":         ifsc,
+		"created_at":   createdAt,
+		"updated_at":   updatedAt,
 	})
 }
 
@@ -206,23 +229,42 @@ func (s *Server) UpdateEmployee(w http.ResponseWriter, r *http.Request) {
 		respondError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	
+	// Helpers
+	toText := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 
-	query := `UPDATE employees SET name = $1, email = $2, phone = $3, designation = $4, hourly_rate = $5, updated_at = NOW() 
-			  WHERE id = $6`
+	query := `UPDATE employees SET 
+		name = $1, email = $2, phone = $3, designation = $4, hourly_rate = $5, 
+		pan = $6, bank_account = $7, ifsc = $8,
+		updated_at = NOW() 
+		WHERE id = $9`
 
-	_, err := s.pool.Exec(ctx, query, req.Name, req.Email, req.Phone, req.Designation, req.HourlyRate, employeeID)
+	_, err := s.pool.Exec(ctx, query, 
+		req.Name, 
+		toText(req.Email), 
+		toText(req.Phone), 
+		toText(req.Designation), 
+		req.HourlyRate, 
+		toText(req.PAN),
+		toText(req.BankAccount),
+		toText(req.IFSC),
+		employeeID,
+	)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "Failed to update employee")
 		return
 	}
 
 	respondJSON(w, http.StatusOK, map[string]interface{}{
-		"id":          employeeID,
-		"name":        req.Name,
-		"email":       req.Email,
-		"phone":       req.Phone,
-		"designation": req.Designation,
-		"hourly_rate": req.HourlyRate,
+		"id":           employeeID,
+		"name":         req.Name,
+		"email":        req.Email,
+		"phone":        req.Phone,
+		"designation":  req.Designation,
+		"hourly_rate":  req.HourlyRate,
+		"pan":          req.PAN,
+		"bank_account": req.BankAccount,
+		"ifsc":         req.IFSC,
 	})
 }
 

@@ -125,34 +125,60 @@ func (s *Server) CreateInvoice(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusCreated, inv)
 }
 
+type InvoiceWithCustomer struct {
+	ID            pgtype.UUID    `json:"id"`
+	InvoiceNumber string         `json:"invoice_number"`
+	Date          pgtype.Date    `json:"date"`
+	Total         float64        `json:"total"`
+	Status        db.InvoiceStatus `json:"status"`
+	CustomerID    pgtype.UUID    `json:"customer_id"`
+	CustomerName  string         `json:"customer_name"`
+}
+
 func (s *Server) ListInvoices(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	academyIDStr := ctx.Value("academy_id").(string)
 	
-	// Cursor Pagination (simplified)
-	// Query param ?cursor=2024-01-01&limit=20
-	// Real implementation needs robust cursor decoding (e.g. base64(created_at,id))
-	// For this demo, we assume ListInvoices supports basic offset or just listing
-	// Since sqlc generated code currently uses "ListInvoices" without params, we mock it.
-	
-	// NOTE: In production, modify `query.sql` to accept Limit/Offset or Cursor conditions.
-	// For this response, we just return the full list as the SQLC generation hasn't run yet
-	// with pagination queries.
-	
 	var academyUUID pgtype.UUID
 	_ = academyUUID.Scan(academyIDStr)
 
-	invoices, err := s.queries.ListInvoices(ctx, academyUUID)
+	// Custom query to get invoice with customer name
+	query := `
+		SELECT i.id, i.number, i.date, i.total, i.status, i.customer_id, c.name
+		FROM invoices i
+		LEFT JOIN customers c ON i.customer_id = c.id
+		WHERE i.academy_id = $1
+		ORDER BY i.created_at DESC
+		LIMIT 50`
+
+	rows, err := s.pool.Query(ctx, query, academyUUID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "Failed to fetch invoices")
+		respondError(w, http.StatusInternalServerError, "Failed to fetch invoices: " + err.Error())
 		return
+	}
+	defer rows.Close()
+
+	var invoices []InvoiceWithCustomer
+	for rows.Next() {
+		var i InvoiceWithCustomer
+		var total pgtype.Numeric
+		if err := rows.Scan(&i.ID, &i.InvoiceNumber, &i.Date, &total, &i.Status, &i.CustomerID, &i.CustomerName); err != nil {
+			continue // Skip error rows for now
+		}
+		if total.Valid {
+			f, _ := total.Float64Value()
+			i.Total = f.Float64
+		}
+		invoices = append(invoices, i)
 	}
 
 	if invoices == nil {
-		invoices = []db.Invoice{}
+		invoices = []InvoiceWithCustomer{}
 	}
 
-	respondJSON(w, http.StatusOK, invoices)
+	respondJSON(w, http.StatusOK, map[string]interface{}{
+		"data": invoices,
+	})
 }
 
 func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {

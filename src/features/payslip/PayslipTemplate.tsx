@@ -1,15 +1,16 @@
 import React from 'react';
-import { Payslip, CompanySettings } from '@/types';
+import { Payslip, Employee, Settings } from '@/types/api';
 import { format } from 'date-fns';
 
 interface PayslipTemplateProps {
   payslip: Payslip;
-  company: CompanySettings;
+  employee: Employee;
+  company: Settings;
 }
 
-export default function PayslipTemplate({ payslip, company }: PayslipTemplateProps) {
+export default function PayslipTemplate({ payslip, employee, company }: PayslipTemplateProps) {
   // Determine currency based on company settings or default (Assuming consistent currency for now)
-  const currencySymbol = '₹'; // Defaulting to INR as per context, or we could pass it in
+  const currencySymbol = '₹'; // Defaulting to INR as per context
 
   const formatAmount = (amount: number) => {
     return `${currencySymbol}${amount?.toFixed(2)}`;
@@ -31,9 +32,9 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
        <div className="mb-12">
           {/* Logo */}
           <div className="mb-8">
-             {company.logoUrl ? (
+             {company.company_logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={company.logoUrl} alt={company.name} className="h-12 object-contain" />
+                <img src={company.company_logo} alt={company.company_name} className="h-12 object-contain" />
              ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={LOGO_URL} alt="Kickoffchess Academy" className="h-12 object-contain" />
@@ -48,8 +49,10 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
           <div className="flex justify-between items-start">
              <div>
                 <span className="font-bold text-gray-900 block mb-1">Employee</span>
-                <h2 className="text-xl font-bold uppercase mb-1">{payslip.employeeName}</h2>
-                <p className="text-gray-900 uppercase max-w-xs">{payslip.designation}</p>
+                <h2 className="text-xl font-bold uppercase mb-1">{employee.name}</h2>
+                <p className="text-gray-900 uppercase max-w-xs">{employee.designation}</p>
+                {employee.email && <p className="text-sm text-gray-600 mt-1">{employee.email}</p>}
+                {employee.phone && <p className="text-sm text-gray-600">{employee.phone}</p>}
              </div>
              
              <div className="text-right min-w-[200px]">
@@ -58,82 +61,58 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
                    <span className="font-bold text-gray-900 text-right">{payslip.id.slice(0, 8).toUpperCase()}</span>
                    
                    <span className="text-gray-900 text-left font-semibold">Date :</span>
-                   <span className="text-gray-900 text-right">{format(new Date(payslip.dateOfIssue), 'd MMM yyyy')}</span>
+                   <span className="text-gray-900 text-right">{payslip.payment_date ? format(new Date(payslip.payment_date), 'd MMM yyyy') : '-'}</span>
                    
                    <span className="text-gray-900 text-left font-semibold">Period :</span>
-                   <span className="text-gray-900 text-right">{payslip.wagePeriod}</span>
+                   <span className="text-gray-900 text-right">{payslip.wage_period}</span>
                 </div>
              </div>
           </div>
        </div>
 
-       {/* Earnings Table */}
+       {/* Payment Details Table */}
        <div className="mb-8">
-          <h3 className="font-bold text-gray-900 mb-2 border-b border-gray-300 pb-1">EARNINGS</h3>
+          <h3 className="font-bold text-gray-900 mb-2 border-b border-gray-300 pb-1">PAYMENT DETAILS</h3>
           <table className="w-full mb-6">
              <thead>
                 <tr className="border-b border-gray-200">
                    <th className="py-2 text-left font-bold uppercase text-xs">DESCRIPTION</th>
-                   <th className="py-2 text-right font-bold uppercase text-xs w-32">AMOUNT ({currencySymbol})</th>
+                   <th className="py-2 text-right font-bold uppercase text-xs w-32">VALUE</th>
                 </tr>
              </thead>
              <tbody>
-                {payslip.earnings.map((item, index) => (
-                   <tr key={index} className="border-b border-gray-100 last:border-0">
-                      <td className="py-2 text-sm text-gray-900">{item.name}</td>
-                      <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(item.amount)}</td>
-                   </tr>
-                ))}
+                <tr className="border-b border-gray-100">
+                    <td className="py-2 text-sm text-gray-900">Total Hours Worked</td>
+                    <td className="py-2 text-sm font-bold text-gray-900 text-right">{payslip.hours_worked} Hours</td>
+                </tr>
+                 <tr className="border-b border-gray-100">
+                    <td className="py-2 text-sm text-gray-900">Hourly Rate</td>
+                    <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(employee.hourly_rate)}</td>
+                </tr>
+                 <tr className="border-b border-gray-100">
+                    <td className="py-2 text-sm text-gray-900">Payment Method</td>
+                    <td className="py-2 text-sm font-bold text-gray-900 text-right">{payslip.payment_method}</td>
+                </tr>
              </tbody>
           </table>
-          <div className="flex justify-end mb-2">
-             <div className="flex justify-between w-64 py-1 border-t border-gray-300">
-                <span className="font-bold text-sm">Total Earnings</span>
-                <span className="font-bold text-sm">{formatAmount(payslip.grossEarnings)}</span>
-             </div>
-          </div>
-       </div>
-
-       {/* Deductions Table */}
-       <div className="mb-8">
-          <h3 className="font-bold text-gray-900 mb-2 border-b border-gray-300 pb-1">DEDUCTIONS</h3>
-          {payslip.deductions.length > 0 ? (
-             <table className="w-full mb-6">
-                <thead>
-                   <tr className="border-b border-gray-200">
-                      <th className="py-2 text-left font-bold uppercase text-xs">DESCRIPTION</th>
-                      <th className="py-2 text-right font-bold uppercase text-xs w-32">AMOUNT ({currencySymbol})</th>
-                   </tr>
-                </thead>
-                <tbody>
-                   {payslip.deductions.map((item, index) => (
-                      <tr key={index} className="border-b border-gray-100 last:border-0">
-                         <td className="py-2 text-sm text-gray-900">{item.name}</td>
-                         <td className="py-2 text-sm font-bold text-gray-900 text-right">{formatAmount(item.amount)}</td>
-                      </tr>
-                   ))}
-                </tbody>
-             </table>
-          ) : (
-             <p className="text-gray-500 text-sm italic mb-4">No deductions.</p>
-          )}
-          <div className="flex justify-end mb-2">
-             <div className="flex justify-between w-64 py-1 border-t border-gray-300">
-                <span className="font-bold text-sm">Total Deductions</span>
-                <span className="font-bold text-sm text-red-500">-{formatAmount(payslip.totalDeductions)}</span>
-             </div>
-          </div>
        </div>
 
        {/* Net Pay */}
        <div className="flex justify-end mb-16">
           <div className="w-80">
              <div className="bg-black text-white flex justify-between py-3 px-4 rounded-lg">
-                <span className="font-bold uppercase text-md">NET PAY</span>
-                <span className="font-bold text-xl">{formatAmount(payslip.netPay)}</span>
+                <span className="font-bold uppercase text-md">TOTAL PAY</span>
+                <span className="font-bold text-xl">{formatAmount(payslip.total_wage)}</span>
              </div>
           </div>
        </div>
+       
+       {payslip.notes && (
+         <div className="mb-12 bg-gray-50 p-4 rounded-lg border border-gray-100">
+             <h4 className="font-bold text-sm mb-1 uppercase text-gray-700">Notes</h4>
+             <p className="text-sm text-gray-600">{payslip.notes}</p>
+         </div>
+       )}
 
        {/* Footer Info */}
        <div className="mb-12">
@@ -146,7 +125,7 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
                   <span className="font-bold text-lg">📞</span>
                   <div>
                       <div className="font-bold">Phone</div>
-                      <div className="text-gray-900">{company.phone || "+91 70223 52611"}</div>
+                      <div className="text-gray-900">{company.company_phone || "N/A"}</div>
                   </div>
               </div>
               
@@ -154,15 +133,15 @@ export default function PayslipTemplate({ payslip, company }: PayslipTemplatePro
                   <span className="font-bold text-lg">✉️</span>
                   <div>
                       <div className="font-bold">Mail</div>
-                      <div className="text-gray-900 lowercase">{company.email || "info@kickoffchess.com"}</div>
+                      <div className="text-gray-900 lowercase">{company.company_email || "info@kickoffchess.com"}</div>
                   </div>
               </div>
               
               <div className="flex items-center gap-2">
-                  <span className="font-bold text-lg">🌐</span>
+                  <span className="font-bold text-lg">🏠</span>
                   <div>
-                      <div className="font-bold">Website</div>
-                      <div className="text-gray-900 lowercase">{company.website || "www.kickoffchess.com"}</div>
+                      <div className="font-bold">Address</div>
+                      <div className="text-gray-900 lowercase">{company.company_address || "N/A"}</div>
                   </div>
               </div>
           </div>

@@ -1,26 +1,22 @@
-'use client';
-
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { SettingsAPI } from '@/services/api';
-
-export const settingsKeys = {
-  all: ['settings'] as const,
-  current: () => [...settingsKeys.all, 'current'] as const,
-};
+import { queryKeys } from './queryKeys';
+import { Settings } from '@/types/api';
 
 export function useSettings() {
-  return useQuery({
-    queryKey: settingsKeys.current(),
+  return useQuery<Settings>({
+    queryKey: queryKeys.settings.all,
     queryFn: () => SettingsAPI.get(),
   });
 }
 
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: (data: any) => SettingsAPI.update(data),
+    mutationFn: (data: Partial<Settings>) => SettingsAPI.update(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: settingsKeys.current() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.all });
     },
   });
 }

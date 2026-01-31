@@ -77,13 +77,14 @@ export const useAppStore = create<AppState>()(
       customers: [],
       fetchCustomers: async () => {
           try {
-              const data = await CustomersAPI.list();
-              set({ customers: data });
+              const response = await CustomersAPI.list();
+              set({ customers: response.data || [] });
           } catch (e) { console.error("Failed to fetch customers", e); }
       },
       addCustomer: async (customer) => {
           try {
             const created = await CustomersAPI.create(customer);
+
             set((state) => ({ customers: [...state.customers, created] }));
           } catch (e) { console.error("Failed to create customer", e); }
       },
@@ -106,8 +107,9 @@ export const useAppStore = create<AppState>()(
       invoices: [],
       fetchInvoices: async () => {
          try {
-             const data = await InvoicesAPI.list();
-              set({ invoices: Array.isArray(data) ? data : [] });
+
+             const response = await InvoicesAPI.list();
+             set({ invoices: response.data || [] });
          } catch (error) {
              console.error("Failed to fetch invoices", error);
          }

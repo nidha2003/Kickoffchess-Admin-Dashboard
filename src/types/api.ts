@@ -12,6 +12,7 @@ export interface QueryParams {
   search?: string;
   sort_by?: string;
   order?: 'asc' | 'desc';
+  [key: string]: any;
 }
 
 export interface CustomerFilters extends QueryParams {
@@ -43,6 +44,52 @@ export interface ReportFilters extends QueryParams {
 }
 
 // Entity Types
+export interface Customer {
+  id: string;
+  academy_id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  lichess_username?: string | null;
+  parent_name?: string;
+  age?: number;
+  country?: string;
+  timezone?: string;
+  whatsapp_number?: string;
+  service_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvoiceItem {
+  id: string;
+  invoice_id: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+}
+
+export interface Invoice {
+  id: string;
+  academy_id: string;
+  customer_id: string;
+  customer_name?: string; // Optional as it might be joined
+  invoice_number: string;
+  date: string;
+  due_date: string;
+  status: 'Draft' | 'Paid' | 'Unpaid';
+  subtotal: number;
+  tax_rate: number;
+  tax_amount: number;
+  total: number;
+  currency: string;
+  notes: string;
+  items?: InvoiceItem[];
+  created_at: string;
+  updated_at: string;
+}
 export interface Service {
   id: string;
   academy_id: string;
@@ -58,12 +105,15 @@ export interface Employee {
   id: string;
   academy_id: string;
   name: string;
-  email: string;
-  phone: string;
-  designation: string;
+  email?: string;
+  phone?: string;
+  designation?: string;
   hourly_rate: number;
-  created_at: string;
-  updated_at: string;
+  pan?: string;
+  bank_account?: string;
+  ifsc?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Payslip {
@@ -90,6 +140,7 @@ export interface ProgressReport {
   games_played: number;
   improvements: string;
   recommendations: string;
+  metrics?: any;
   created_at: string;
   updated_at: string;
 }
@@ -110,7 +161,9 @@ export interface Settings {
 export interface DashboardStats {
   total_customers: number;
   total_invoices: number;
+  total_employees: number;
   total_revenue: number;
+  pending_amount: number;
   pending_invoices: number;
   paid_invoices: number;
   overdue_invoices: number;

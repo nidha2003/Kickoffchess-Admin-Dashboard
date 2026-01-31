@@ -1,14 +1,16 @@
 'use client';
 
-import React from 'react';
-import ReportForm from '@/features/reports/ReportForm';
-import { useAppStore } from '@/store';
 import { useParams } from 'next/navigation';
+import ReportForm from '@/features/reports/ReportForm';
+import { useReport } from '@/hooks/api/useReports';
 
 export default function EditReportPage() {
   const { id } = useParams();
-  const { progressReports } = useAppStore();
-  const report = progressReports.find(r => r.id === id);
+  const { data: report, isLoading } = useReport(id as string);
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
 
   if (!report) {
     return <div>Report not found</div>;

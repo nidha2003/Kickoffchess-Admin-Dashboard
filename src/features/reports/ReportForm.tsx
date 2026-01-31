@@ -1,28 +1,25 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import React from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
-import { useAppStore } from '@/store';
-import { Button, Input, Label, Card, CardContent } from '@/components/ui';
-import { Trash2, Plus, Save } from 'lucide-react';
-import { ProgressReport } from '@/types';
-import { v4 as uuidv4 } from 'uuid';
+import { useCustomers } from '@/hooks/api/useCustomers';
+import { useCreateReport, useUpdateReport } from '@/hooks/api/useReports';
+import { Button, Input, Label } from '@/components/ui';
+import { Save, Loader2 } from 'lucide-react';
+import { ProgressReport } from '@/types/api';
 import { format } from 'date-fns';
 
 const reportSchema = z.object({
-  customerId: z.string().min(1, 'Student is required'),
-  reportDate: z.string().min(1, 'Date is required'),
-  title: z.string().min(1, 'Title is required'),
-  strengths: z.array(z.object({ value: z.string() })),
-  weaknesses: z.array(z.object({ value: z.string() })),
-  tacticsScore: z.number().min(0).max(10),
-  strategyScore: z.number().min(0).max(10),
-  endgameScore: z.number().min(0).max(10),
-  openingRepertoire: z.string(),
-  instructorComments: z.string(),
+  customer_id: z.string().min(1, 'Student is required'),
+  report_date: z.string().min(1, 'Date is required'),
+  lichess_rating: z.number().min(0, 'Min 0'),
+  games_played: z.number().min(0, 'Min 0'),
+  progress_notes: z.string().optional(),
+  improvements: z.string().optional(),
+  recommendations: z.string().optional(),
 });
 
 type ReportFormValues = z.infer<typeof reportSchema>;
@@ -34,63 +31,48 @@ interface ReportFormProps {
 
 export default function ReportForm({ initialData, isEditing = false }: ReportFormProps) {
   const router = useRouter();
-  const { customers, addProgressReport, updateProgressReport } = useAppStore();
+  const { data: customersData } = useCustomers();
+  const customers = customersData?.data || [];
   
-  const { register, control, handleSubmit, formState: { errors } } = useForm<ReportFormValues>({
+  const createReportMutation = useCreateReport();
+  const updateReportMutation = useUpdateReport();
+
+  const isMutating = createReportMutation.isPending || updateReportMutation.isPending;
+  
+  const { register, handleSubmit, formState: { errors } } = useForm<ReportFormValues>({
     resolver: zodResolver(reportSchema),
     defaultValues: initialData ? {
-      ...initialData,
-      strengths: initialData.strengths.map(s => ({ value: s })),
-      weaknesses: initialData.weaknesses.map(w => ({ value: w })),
+      customer_id: initialData.customer_id,
+      report_date: initialData.report_date ? format(new Date(initialData.report_date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+      lichess_rating: initialData.lichess_rating || 1500,
+      games_played: initialData.games_played || 0,
+      progress_notes: initialData.progress_notes || '',
+      improvements: initialData.improvements || '',
+      recommendations: initialData.recommendations || '',
     } : {
-      customerId: '',
-      reportDate: format(new Date(), 'yyyy-MM-dd'),
-      title: 'Monthly Progress Assessment',
-      strengths: [{ value: '' }, { value: '' }],
-      weaknesses: [{ value: '' }],
-      tacticsScore: 5,
-      strategyScore: 5,
-      endgameScore: 5,
-      openingRepertoire: '',
-      instructorComments: '',
+      customer_id: '',
+      report_date: format(new Date(), 'yyyy-MM-dd'),
+      lichess_rating: 1500,
+      games_played: 0,
+      progress_notes: '',
+      improvements: '',
+      recommendations: '',
     },
   });
 
-  const { fields: strengthFields, append: appendStrength, remove: removeStrength } = useFieldArray({
-    control,
-    name: 'strengths',
-  });
-
-  const { fields: weaknessFields, append: appendWeakness, remove: removeWeakness } = useFieldArray({
-    control,
-    name: 'weaknesses',
-  });
-
   const onSubmit = (data: ReportFormValues) => {
-    const selectedCustomer = customers.find(c => c.id === data.customerId);
-    
-    const reportData: ProgressReport = {
-      id: initialData?.id || uuidv4(),
-      customerId: data.customerId,
-      customerName: selectedCustomer?.name || 'Unknown',
-      reportDate: data.reportDate,
-      title: data.title,
-      strengths: data.strengths.map(s => s.value).filter(Boolean),
-      weaknesses: data.weaknesses.map(w => w.value).filter(Boolean),
-      tacticsScore: data.tacticsScore,
-      strategyScore: data.strategyScore,
-      endgameScore: data.endgameScore,
-      openingRepertoire: data.openingRepertoire,
-      instructorComments: data.instructorComments,
-    };
-
-    if (isEditing) {
-      updateProgressReport(reportData);
+    if (isEditing && initialData) {
+      updateReportMutation.mutate({
+          id: initialData.id,
+          data: data
+      }, {
+          onSuccess: () => router.push('/reports')
+      });
     } else {
-      addProgressReport(reportData);
+      createReportMutation.mutate(data, {
+          onSuccess: () => router.push('/reports')
+      });
     }
-    
-    router.push('/reports');
   };
 
   return (
@@ -98,10 +80,10 @@ export default function ReportForm({ initialData, isEditing = false }: ReportFor
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-xl border border-gray-200">
         <div className="space-y-4">
           <div className="space-y-2">
-             <Label htmlFor="customerId">Student *</Label>
+             <Label htmlFor="customer_id">Student *</Label>
              <select 
-               id="customerId" 
-               {...register('customerId')}
+               id="customer_id" 
+               {...register('customer_id')}
                className="flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
              >
                <option value="">Select Student</option>
@@ -109,107 +91,65 @@ export default function ReportForm({ initialData, isEditing = false }: ReportFor
                  <option key={c.id} value={c.id}>{c.name}</option>
                ))}
              </select>
-             {errors.customerId && <p className="text-sm text-red-500">{errors.customerId.message}</p>}
+             {errors.customer_id && <p className="text-sm text-red-500">{errors.customer_id.message}</p>}
           </div>
           
-          <div className="space-y-2">
-             <Label htmlFor="title">Report Title *</Label>
-             <Input id="title" {...register('title')} placeholder="e.g. Monthly Assessment" />
-             {errors.title && <p className="text-sm text-red-500">{errors.title.message}</p>}
+           <div className="space-y-2">
+             <Label htmlFor="report_date">Report Date *</Label>
+             <Input id="report_date" type="date" {...register('report_date')} />
+             {errors.report_date && <p className="text-sm text-red-500">{errors.report_date.message}</p>}
           </div>
         </div>
 
         <div className="space-y-4">
           <div className="space-y-2">
-             <Label htmlFor="reportDate">Report Date *</Label>
-             <Input id="reportDate" type="date" {...register('reportDate')} />
-             {errors.reportDate && <p className="text-sm text-red-500">{errors.reportDate.message}</p>}
+             <Label htmlFor="lichess_rating">Lichess Rating</Label>
+             <Input id="lichess_rating" type="number" {...register('lichess_rating', { valueAsNumber: true })} />
+             {errors.lichess_rating && <p className="text-sm text-red-500">{errors.lichess_rating.message}</p>}
+          </div>
+
+          <div className="space-y-2">
+             <Label htmlFor="games_played">Games Played</Label>
+             <Input id="games_played" type="number" {...register('games_played', { valueAsNumber: true })} />
+             {errors.games_played && <p className="text-sm text-red-500">{errors.games_played.message}</p>}
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardContent className="p-4 space-y-4">
-            <h3 className="font-semibold text-gray-900 border-b pb-2">Scores (0-10)</h3>
-            <div className="space-y-2">
-              <Label>Tactics</Label>
-              <Input type="number" step="0.5" {...register('tacticsScore', { valueAsNumber: true })} />
-              {errors.tacticsScore && <p className="text-xs text-red-500">{errors.tacticsScore.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label>Strategy</Label>
-              <Input type="number" step="0.5" {...register('strategyScore', { valueAsNumber: true })} />
-              {errors.strategyScore && <p className="text-xs text-red-500">{errors.strategyScore.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label>Endgame</Label>
-              <Input type="number" step="0.5" {...register('endgameScore', { valueAsNumber: true })} />
-              {errors.endgameScore && <p className="text-xs text-red-500">{errors.endgameScore.message}</p>}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardContent className="p-4 space-y-4">
-            <h3 className="font-semibold text-gray-900 border-b pb-2">Analysis</h3>
-            <div className="space-y-2">
-               <Label>Strengths</Label>
-               {strengthFields.map((field, index) => (
-                 <div key={field.id} className="flex gap-2">
-                   <Input {...register(`strengths.${index}.value`)} placeholder="e.g. Sharp tactical vision" />
-                   <button type="button" onClick={() => removeStrength(index)} className="text-gray-400 hover:text-red-500">
-                     <Trash2 size={16} />
-                   </button>
-                 </div>
-               ))}
-               <Button type="button" variant="ghost" size="sm" onClick={() => appendStrength({ value: '' })}>
-                 <Plus className="w-4 h-4 mr-2" /> Add Strength
-               </Button>
-            </div>
-            
-             <div className="space-y-2 mt-4">
-               <Label>Areas for Improvement</Label>
-               {weaknessFields.map((field, index) => (
-                 <div key={field.id} className="flex gap-2">
-                   <Input {...register(`weaknesses.${index}.value`)} placeholder="e.g. Pawn structures" />
-                   <button type="button" onClick={() => removeWeakness(index)} className="text-gray-400 hover:text-red-500">
-                     <Trash2 size={16} />
-                   </button>
-                 </div>
-               ))}
-               <Button type="button" variant="ghost" size="sm" onClick={() => appendWeakness({ value: '' })}>
-                 <Plus className="w-4 h-4 mr-2" /> Add Area
-               </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       <div className="grid grid-cols-1 gap-6 bg-white p-6 rounded-xl border border-gray-200">
          <div className="space-y-2">
-             <Label htmlFor="openingRepertoire">Opening Repertoire Notes</Label>
+             <Label htmlFor="progress_notes">Progress Notes</Label>
              <textarea 
-               id="openingRepertoire"
-               {...register('openingRepertoire')}
+               id="progress_notes"
+               {...register('progress_notes')}
                className="flex w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 h-24"
-               placeholder="Current openings being studied..."
+               placeholder="General progress, strengths, observations..."
              />
          </div>
          <div className="space-y-2">
-             <Label htmlFor="instructorComments">Instructor Comments</Label>
+             <Label htmlFor="improvements">Improvements (Weaknesses)</Label>
              <textarea 
-               id="instructorComments"
-               {...register('instructorComments')}
-               className="flex w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 h-32"
-               placeholder="Overall progress and recommendations..."
+               id="improvements"
+               {...register('improvements')}
+               className="flex w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 h-24"
+               placeholder="Areas needing improvement..."
+             />
+         </div>
+         <div className="space-y-2">
+             <Label htmlFor="recommendations">Recommendations</Label>
+             <textarea 
+               id="recommendations"
+               {...register('recommendations')}
+               className="flex w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 h-24"
+               placeholder="Action plan, homework, specific openings to study..."
              />
          </div>
       </div>
 
       <div className="flex justify-end">
-         <Button type="submit" size="lg">
-            <Save className="w-4 h-4 mr-2" /> Save Report
+         <Button type="submit" size="lg" disabled={isMutating}>
+            {isMutating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+            Save Report
          </Button>
       </div>
     </form>

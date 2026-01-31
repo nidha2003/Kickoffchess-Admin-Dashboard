@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Search, X } from 'lucide-react';
-import { Input } from './input';
+import { Input } from '.';
 
 interface SearchBarProps {
   value: string;

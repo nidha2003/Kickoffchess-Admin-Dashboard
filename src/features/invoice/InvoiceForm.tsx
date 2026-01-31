@@ -1,21 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import React, { useEffect } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
-import { useAppStore } from '@/store';
+import { useCustomers } from '@/hooks/api/useCustomers';
+import { useCreateInvoice, useUpdateInvoice } from '@/hooks/api/useInvoices';
 import { Button, Input, Label, Card, CardContent } from '@/components/ui';
-import { Trash2, Plus, Save } from 'lucide-react';
+import { Trash2, Plus, Save, Loader2 } from 'lucide-react';
 import { Invoice } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
 
 const invoiceSchema = z.object({
-  invoiceNumber: z.string().min(1, 'Invoice Number is required'),
+  invoice_number: z.string().min(1, 'Invoice Number is required'),
   date: z.string().min(1, 'Date is required'),
-  customerId: z.string().min(1, 'Customer is required'),
+  customer_id: z.string().min(1, 'Customer is required'),
   status: z.enum(['Draft', 'Paid', 'Unpaid']),
   discount: z.number().min(0, 'Min 0').optional(),
   items: z.array(z.object({
@@ -37,14 +38,28 @@ interface InvoiceFormProps {
 
 export default function InvoiceForm({ initialData, isEditing = false }: InvoiceFormProps) {
   const router = useRouter();
-  const { customers, addInvoice, updateInvoice } = useAppStore();
+  const { data: customersData } = useCustomers();
+  const customers = customersData?.data || [];
+  
+  const createInvoiceMutation = useCreateInvoice();
+  const updateInvoiceMutation = useUpdateInvoice();
+  
+  const isMutating = createInvoiceMutation.isPending || updateInvoiceMutation.isPending;
   
   const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
-    defaultValues: initialData || {
-      invoiceNumber: `INV-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
+    defaultValues: initialData ? {
+      invoice_number: initialData.invoice_number,
+      date: initialData.date,
+      customer_id: initialData.customer_id,
+      status: initialData.status,
+      discount: initialData.discount,
+      items: initialData.items,
+      notes: initialData.notes || '',
+    } : {
+      invoice_number: `INV-${format(new Date(), 'yyyyMMdd')}-${Math.floor(Math.random() * 1000)}`,
       date: format(new Date(), 'yyyy-MM-dd'),
-      customerId: '',
+      customer_id: '',
       status: 'Draft',
       discount: 0,
       items: [{ id: uuidv4(), description: '', quantity: 1, rate: 0, amount: 0 }],
@@ -61,6 +76,7 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
   const watchDiscount = watch('discount') || 0;
 
   // Recalculate item amounts and total
+  const watchItemsJson = JSON.stringify(watchItems);
   useEffect(() => {
     watchItems.forEach((item, index) => {
       const amount = Number((item.quantity * item.rate).toFixed(2));
@@ -68,37 +84,45 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
         setValue(`items.${index}.amount`, amount);
       }
     });
-  }, [JSON.stringify(watchItems), setValue]);
+  }, [watchItemsJson, watchItems, setValue]);
 
   const subTotal = watchItems.reduce((sum, item) => sum + (item.amount || 0), 0);
   const total = Math.max(0, subTotal - watchDiscount);
 
   const onSubmit = (data: InvoiceFormValues) => {
-    const selectedCustomer = customers.find(c => c.id === data.customerId);
+    const selectedCustomer = customers.find(c => c.id === data.customer_id);
     
     // Create the invoice object
     const invoiceData: Invoice = {
       id: initialData?.id || uuidv4(),
-      invoiceNumber: data.invoiceNumber,
+      invoice_number: data.invoice_number,
       date: data.date,
-      customerId: data.customerId,
-      customerName: selectedCustomer?.name || 'Unknown',
-      customerAddress: selectedCustomer?.address || '',
+      customer_id: data.customer_id,
+      customer_name: selectedCustomer?.name || 'Unknown',
+      customer_address: selectedCustomer?.address || '',
       items: data.items.map(item => ({...item, id: item.id || uuidv4()})),
-      subTotal,
+      sub_total: subTotal,
       discount: data.discount || 0,
+      tax_rate: 0,
+      tax_amount: 0,
+      currency: 'USD',
       total,
       status: data.status,
       notes: data.notes,
     };
 
     if (isEditing) {
-      updateInvoice(invoiceData);
+      updateInvoiceMutation.mutate({
+        id: invoiceData.id,
+        data: invoiceData
+      }, {
+        onSuccess: () => router.push('/invoices')
+      });
     } else {
-      addInvoice(invoiceData);
+      createInvoiceMutation.mutate(invoiceData, {
+        onSuccess: () => router.push('/invoices')
+      });
     }
-    
-    router.push('/invoices');
   };
 
   return (
@@ -106,10 +130,10 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-6 rounded-xl border border-gray-200">
         <div className="space-y-4">
           <div className="space-y-2">
-             <Label htmlFor="customerId">Customer *</Label>
+             <Label htmlFor="customer_id">Customer *</Label>
              <select 
-               id="customerId" 
-               {...register('customerId')}
+               id="customer_id" 
+               {...register('customer_id')}
                className="flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
              >
                <option value="">Select Customer</option>
@@ -117,13 +141,13 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
                  <option key={c.id} value={c.id}>{c.name}</option>
                ))}
              </select>
-             {errors.customerId && <p className="text-sm text-red-500">{errors.customerId.message}</p>}
+             {errors.customer_id && <p className="text-sm text-red-500">{errors.customer_id.message}</p>}
           </div>
           
           <div className="space-y-2">
-             <Label htmlFor="invoiceNumber">Invoice Number *</Label>
-             <Input id="invoiceNumber" {...register('invoiceNumber')} />
-             {errors.invoiceNumber && <p className="text-sm text-red-500">{errors.invoiceNumber.message}</p>}
+             <Label htmlFor="invoice_number">Invoice Number *</Label>
+             <Input id="invoice_number" {...register('invoice_number')} />
+             {errors.invoice_number && <p className="text-sm text-red-500">{errors.invoice_number.message}</p>}
           </div>
         </div>
 
@@ -245,8 +269,9 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
            </div>
            
            <div className="pt-4 border-t border-gray-100">
-              <Button type="submit" className="w-full" size="lg">
-                 <Save className="w-4 h-4 mr-2" /> Save Invoice
+              <Button type="submit" className="w-full" size="lg" disabled={isMutating}>
+                 {isMutating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />} 
+                 Save Invoice
               </Button>
            </div>
         </div>

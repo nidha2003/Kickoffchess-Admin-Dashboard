@@ -1,4 +1,5 @@
-import { Customer, Invoice } from '@/types';
+import { Invoice } from '@/types';
+import { Customer } from '@/types/api';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
@@ -64,7 +65,7 @@ export const AuthAPI = {
 };
 
 // Helper to build query string
-function buildQueryString(params: Record<string, any>): string {
+function buildQueryString(params: Record<string, string | number | boolean | null | undefined>): string {
     const searchParams = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '') {
@@ -78,8 +79,8 @@ function buildQueryString(params: Record<string, any>): string {
 // --- Customers API ---
 export const CustomersAPI = {
     list: (params?: import('@/types/api').CustomerFilters) => 
-        fetchAPI<import('@/types/api').PaginatedResponse<Customer>>(`/customers${buildQueryString(params || {})}`),
-    create: (data: Omit<Customer, 'id'>) => fetchAPI<Customer>('/customers', {
+        fetchAPI<import('@/types/api').PaginatedResponse<Customer>>(`/customers${buildQueryString(params as any || {})}`),
+    create: (data: Omit<Customer, 'id' | 'academy_id' | 'created_at' | 'updated_at'>) => fetchAPI<Customer>('/customers', {
         method: 'POST',
         body: JSON.stringify(data),
     }),
@@ -96,7 +97,7 @@ export const CustomersAPI = {
 // --- Invoices API ---
 export const InvoicesAPI = {
     list: (params?: import('@/types/api').InvoiceFilters) => 
-        fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params || {})}`),
+        fetchAPI<import('@/types/api').PaginatedResponse<Invoice>>(`/invoices${buildQueryString(params as any || {})}`),
     create: (data: Omit<Invoice, 'id'>) => fetchAPI<Invoice>('/invoices', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -156,6 +157,10 @@ export const PayslipsAPI = {
         body: JSON.stringify(data),
     }),
     get: (id: string) => fetchAPI<import('@/types/api').Payslip>(`/payslips/${id}`),
+    update: (id: string, data: unknown) => fetchAPI<import('@/types/api').Payslip>(`/payslips/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
     delete: (id: string) => fetchAPI<void>(`/payslips/${id}`, {
         method: 'DELETE',
     }),
@@ -170,6 +175,10 @@ export const ReportsAPI = {
         body: JSON.stringify(data),
     }),
     get: (id: string) => fetchAPI<import('@/types/api').ProgressReport>(`/reports/${id}`),
+    update: (id: string, data: unknown) => fetchAPI<import('@/types/api').ProgressReport>(`/reports/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+    }),
     delete: (id: string) => fetchAPI<void>(`/reports/${id}`, {
         method: 'DELETE',
     }),

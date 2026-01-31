@@ -2,36 +2,42 @@
 
 import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAppStore } from '@/store';
+import { usePayslip } from '@/hooks/api/usePayslips';
+import { useEmployee } from '@/hooks/api/useEmployees';
+import { useSettings } from '@/hooks/api/useSettings';
 import PayslipTemplate from '@/features/payslip/PayslipTemplate';
 import { Button } from '@/components/ui';
-import { Printer, ArrowLeft, Edit } from 'lucide-react';
+import { Printer, ArrowLeft, Edit, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ViewPayslipPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-  const { payslips, companySettings } = useAppStore();
   
-  const payslip = payslips.find(p => p.id === id);
-  const company = companySettings;
+  const { data: payslipData, isLoading: isPayslipLoading } = usePayslip(id);
+  const payslip = payslipData;
+
+  const { data: employeeData, isLoading: isEmployeeLoading } = useEmployee(payslip?.employee_id || '');
+  const employee = employeeData;
+
+  const { data: settingsData, isLoading: isSettingsLoading } = useSettings();
+  const company = settingsData;
+
+  const isLoading = isPayslipLoading || (payslip && isEmployeeLoading) || isSettingsLoading;
+
+  if (isLoading) {
+    return <div className="h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>;
+  }
 
   if (!payslip) {
     return <div className="p-8 text-center">Payslip not found</div>;
   }
 
-  if (!company) {
-    return (
-      <div className="p-8 text-center space-y-4">
-         <p className="text-red-600">Company settings are missing. Please configure them first.</p>
-         <Link href="/settings">
-           <Button>Go to Settings</Button>
-         </Link>
-      </div>
-    );
-  }
-
+  // Fallback for settings if loading fails or empty
+  // Actually, useSettings returns SettingsType directly, or we might need to handle empty
+  // Assuming basic defaults if company is undefined
+  
   const handlePrint = () => {
     window.print();
   };
@@ -58,7 +64,8 @@ export default function ViewPayslipPage() {
 
       {/* A4 Preview Container */}
       <div className="max-w-[210mm] mx-auto shadow-xl print:shadow-none print:w-full print:max-w-none">
-        <PayslipTemplate payslip={payslip} company={company} />
+        {employee && company && <PayslipTemplate payslip={payslip} employee={employee} company={company} />}
+        {(!employee || !company) && <div className="p-10 text-center text-red-500">Error loading data (Employee or Company Settings missing)</div>}
       </div>
     </div>
   );

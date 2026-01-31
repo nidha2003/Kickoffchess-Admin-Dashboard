@@ -111,7 +111,8 @@ func (s *Server) ListServices(w http.ResponseWriter, r *http.Request) {
 	services := []map[string]interface{}{}
 	for rows.Next() {
 		var id, academyID pgtype.UUID
-		var name, description, currency string
+		var name, currency string
+		var description pgtype.Text
 		var basePrice pgtype.Numeric
 		var createdAt, updatedAt pgtype.Timestamptz
 

@@ -7,8 +7,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-
-	"invoice-generator-backend/internal/db"
 )
 
 type CreateCustomerRequest struct {
@@ -17,6 +15,12 @@ type CreateCustomerRequest struct {
 	LichessUsername string `json:"lichess_username"`
 	Phone           string `json:"phone"`
 	Address         string `json:"address"`
+	ParentName      string `json:"parent_name"`
+	Age             int    `json:"age"`
+	Country         string `json:"country"`
+	Timezone        string `json:"timezone"`
+	WhatsappNumber  string `json:"whatsapp_number"`
+	ServiceID       string `json:"service_id"`
 }
 
 func (s *Server) CreateCustomer(w http.ResponseWriter, r *http.Request) {
@@ -40,22 +44,89 @@ func (s *Server) CreateCustomer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	params := db.CreateCustomerParams{
-		AcademyID:       academyUUID,
-		Name:            req.Name,
-		Email:           pgtype.Text{String: req.Email, Valid: req.Email != ""},
-		LichessUsername: pgtype.Text{String: req.LichessUsername, Valid: req.LichessUsername != ""},
-		Phone:           pgtype.Text{String: req.Phone, Valid: req.Phone != ""},
-		Address:         pgtype.Text{String: req.Address, Valid: req.Address != ""},
+	var serviceUUID pgtype.UUID
+	if req.ServiceID != "" {
+		if err := serviceUUID.Scan(req.ServiceID); err != nil {
+			respondError(w, http.StatusBadRequest, "Invalid Service ID format")
+			return
+		}
 	}
 
-	customer, err := s.queries.CreateCustomer(ctx, params)
+	query := `INSERT INTO customers (
+		academy_id, name, email, lichess_username, phone, address, 
+		parent_name, age, country, timezone, whatsapp_number, service_id
+	) VALUES (
+		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+	) RETURNING id, academy_id, name, email, lichess_username, phone, address, created_at, updated_at`
+
+	// We only scan back the fields present in db.Customer struct for now + we can extend it if we modify models.go, 
+	// but since we can't modify models.go (generated), we just return what we can, or just success.
+	// Actually, we should return the full object. Since models.go doesn't have new fields, we can't scan them into db.Customer.
+	// We will return a map or a custom struct.
+
+	var id, academyId pgtype.UUID
+	var createdAt, updatedAt pgtype.Timestamptz
+	var name string
+	var email, lichessUsername, phone, address pgtype.Text
+
+	// Helper to handle nullable strings
+	toText := func(s string) pgtype.Text {
+		return pgtype.Text{String: s, Valid: s != ""}
+	}
+	// Helper to handle nullable UUID
+	toUUID := func(u pgtype.UUID) interface{} {
+		if !u.Valid {
+			return nil
+		}
+		return u
+	}
+
+	args := []interface{}{
+		academyUUID,
+		req.Name,
+		toText(req.Email),
+		toText(req.LichessUsername),
+		toText(req.Phone),
+		toText(req.Address),
+		toText(req.ParentName),
+		req.Age,
+		toText(req.Country),
+		toText(req.Timezone),
+		toText(req.WhatsappNumber),
+		toUUID(serviceUUID),
+	}
+
+	// For simplicity in this step, let's just return the inserted ID and data from request.
+	err := s.pool.QueryRow(ctx, query, args...).Scan(
+		&id, &academyId, &name, &email, &lichessUsername, 
+		&phone, &address, &createdAt, &updatedAt,
+	)
+
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "Failed to create customer: "+err.Error())
+		respondError(w, http.StatusInternalServerError, "Failed to create customer: " + err.Error())
 		return
 	}
 
-	respondJSON(w, http.StatusCreated, customer)
+	// Construct response with all fields
+	response := map[string]interface{}{
+		"id":               id,
+		"academy_id":       academyId,
+		"name":             name,
+		"email":            email,
+		"lichess_username": lichessUsername,
+		"phone":            phone,
+		"address":          address,
+		"parent_name":      req.ParentName,
+		"age":              req.Age,
+		"country":          req.Country,
+		"timezone":         req.Timezone,
+		"whatsapp_number":  req.WhatsappNumber,
+		"service_id":       req.ServiceID,
+		"created_at":       createdAt,
+		"updated_at":       updatedAt,
+	}
+
+	respondJSON(w, http.StatusCreated, response)
 }
 
 func (s *Server) ListCustomers(w http.ResponseWriter, r *http.Request) {
@@ -69,15 +140,12 @@ func (s *Server) ListCustomers(w http.ResponseWriter, r *http.Request) {
 	var academyUUID pgtype.UUID
 	_ = academyUUID.Scan(academyIDStr)
 
-	// Parse pagination params
 	params := ParsePaginationParams(r)
 
-	// Build base query
 	baseQuery := `FROM customers WHERE academy_id = $1`
 	args := []interface{}{academyUUID}
 	argIdx := 2
 
-	// Add search if provided
 	if params.Search != "" {
 		baseQuery += ` AND (name ILIKE $` + fmt.Sprintf("%d", argIdx) + 
 			` OR email ILIKE $` + fmt.Sprintf("%d", argIdx) + 
@@ -86,7 +154,6 @@ func (s *Server) ListCustomers(w http.ResponseWriter, r *http.Request) {
 		argIdx++
 	}
 
-	// Count total records
 	var total int
 	countQuery := "SELECT COUNT(*) " + baseQuery
 	if err := s.pool.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
@@ -94,37 +161,60 @@ func (s *Server) ListCustomers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Build final query with sorting and pagination
 	allowedSortFields := map[string]string{
 		"name":       "name",
 		"email":      "email",
 		"created_at": "created_at",
 	}
 	
-	query := "SELECT id, academy_id, name, email, lichess_username, phone, address, created_at, updated_at " + 
+	query := "SELECT id, academy_id, name, email, lichess_username, phone, address, parent_name, age, country, timezone, whatsapp_number, service_id, created_at, updated_at " + 
 		baseQuery + 
 		params.BuildOrderBySQL("created_at", allowedSortFields) + 
 		params.BuildPaginationSQL()
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "Failed to list customers")
+		respondError(w, http.StatusInternalServerError, "Failed to list customers: " + err.Error())
 		return
 	}
 	defer rows.Close()
 
-	customers := []db.Customer{}
+	var customers []map[string]interface{}
 	for rows.Next() {
-		var c db.Customer
-		if err := rows.Scan(&c.ID, &c.AcademyID, &c.Name, &c.Email, &c.LichessUsername, 
-			&c.Phone, &c.Address, &c.CreatedAt, &c.UpdatedAt); err != nil {
-			respondError(w, http.StatusInternalServerError, "Failed to scan customer")
+		var (
+			id, academyId, serviceId pgtype.UUID
+			name string
+			email, lichessUsername, phone, address, parentName, country, timezone, whatsappNumber pgtype.Text
+			age pgtype.Int4
+			createdAt, updatedAt pgtype.Timestamptz
+		)
+
+		if err := rows.Scan(&id, &academyId, &name, &email, &lichessUsername, &phone, &address, 
+			&parentName, &age, &country, &timezone, &whatsappNumber, &serviceId, 
+			&createdAt, &updatedAt); err != nil {
+			respondError(w, http.StatusInternalServerError, "Failed to scan customer: " + err.Error())
 			return
 		}
-		customers = append(customers, c)
+
+		customers = append(customers, map[string]interface{}{
+			"id":               id,
+			"academy_id":       academyId,
+			"name":             name,
+			"email":            email,
+			"lichess_username": lichessUsername,
+			"phone":            phone,
+			"address":          address,
+			"parent_name":      parentName,
+			"age":              age.Int32,
+			"country":          country,
+			"timezone":         timezone,
+			"whatsapp_number":  whatsappNumber,
+			"service_id":       serviceId,
+			"created_at":       createdAt,
+			"updated_at":       updatedAt,
+		})
 	}
 
-	// Return paginated response
 	response := NewPaginatedResponse(customers, total, params)
 	respondJSON(w, http.StatusOK, response)
 }
@@ -141,13 +231,45 @@ func (s *Server) GetCustomer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	customer, err := s.queries.GetCustomer(ctx, db.GetCustomerParams{
-		ID:        customerUUID,
-		AcademyID: academyUUID,
-	})
+	query := `SELECT id, academy_id, name, email, lichess_username, phone, address, 
+		parent_name, age, country, timezone, whatsapp_number, service_id, created_at, updated_at 
+		FROM customers WHERE id = $1 AND academy_id = $2`
+
+	var (
+		id, academyId, serviceId pgtype.UUID
+		name string
+		email, lichessUsername, phone, address, parentName, country, timezone, whatsappNumber pgtype.Text
+		age int
+		createdAt, updatedAt pgtype.Timestamptz
+	)
+
+	err := s.pool.QueryRow(ctx, query, customerUUID, academyUUID).Scan(
+		&id, &academyId, &name, &email, &lichessUsername, &phone, &address,
+		&parentName, &age, &country, &timezone, &whatsappNumber, &serviceId,
+		&createdAt, &updatedAt,
+	)
+
 	if err != nil {
 		respondError(w, http.StatusNotFound, "Customer not found")
 		return
+	}
+
+	customer := map[string]interface{}{
+		"id":               id,
+		"academy_id":       academyId,
+		"name":             name,
+		"email":            email,
+		"lichess_username": lichessUsername,
+		"phone":            phone,
+		"address":          address,
+		"parent_name":      parentName,
+		"age":              age,
+		"country":          country,
+		"timezone":         timezone,
+		"whatsapp_number":  whatsappNumber,
+		"service_id":       serviceId,
+		"created_at":       createdAt,
+		"updated_at":       updatedAt,
 	}
 
 	respondJSON(w, http.StatusOK, customer)
@@ -169,22 +291,47 @@ func (s *Server) UpdateCustomer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := `UPDATE customers SET name = $1, email = $2, lichess_username = $3, phone = $4, address = $5, updated_at = NOW() 
-			  WHERE id = $6`
+	var serviceUUID pgtype.UUID
+	var serviceUUIDPtr interface{} = nil
+	if req.ServiceID != "" {
+		if err := serviceUUID.Scan(req.ServiceID); err == nil {
+			serviceUUIDPtr = serviceUUID
+		}
+	}
 
-	_, err := s.pool.Exec(ctx, query, req.Name, req.Email, req.LichessUsername, req.Phone, req.Address, customerUUID)
+	query := `UPDATE customers SET 
+		name = $1, email = $2, lichess_username = $3, phone = $4, address = $5,
+		parent_name = $6, age = $7, country = $8, timezone = $9, whatsapp_number = $10, service_id = $11,
+		updated_at = NOW() 
+		WHERE id = $12`
+
+	// Helpers
+	toText := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+	_, err := s.pool.Exec(ctx, query, 
+		req.Name, 
+		toText(req.Email), 
+		toText(req.LichessUsername), 
+		toText(req.Phone), 
+		toText(req.Address),
+		toText(req.ParentName),
+		req.Age,
+		toText(req.Country),
+		toText(req.Timezone),
+		toText(req.WhatsappNumber),
+		serviceUUIDPtr,
+		customerUUID,
+	)
+
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "Failed to update customer")
+		respondError(w, http.StatusInternalServerError, "Failed to update customer: " + err.Error())
 		return
 	}
 
+	// Just return success or the updated fields we know
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"id":               customerUUID,
-		"name":             req.Name,
-		"email":            req.Email,
-		"lichess_username": req.LichessUsername,
-		"phone":            req.Phone,
-		"address":          req.Address,
+		"status":           "updated",
 	})
 }
 
