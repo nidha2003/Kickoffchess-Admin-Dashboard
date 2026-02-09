@@ -380,6 +380,221 @@ backend/
 ├── .env.example      # Environment template
 └── go.mod           # Go dependencies
 ```
+Advanced Features
+Conditional Rating Display
 
-DEVELOPED BY ABDULKAREEM TPM
+Ratings are only displayed for game types where the student has actually played games
+Shows "Not Active" for game types with zero games
+Prevents misleading empty rating displays
+Multi-Chart Analytics The report now includes 6 different visualizations:
+
+Rating Progression Chart
+
+Multi-line chart showing Blitz, Rapid, Classical, and Puzzle ratings over time
+Filtered to show only data from the selected reporting period
+Supports 7-day, 30-day, or custom periods
+Game Type Distribution (Pie Chart)
+
+Visual breakdown of games played by type
+Only shows active game types
+Win/Loss/Draw Statistics (Pie Chart)
+
+Performance breakdown with color-coded results
+Calculated from games in the reporting period
+Performance Comparison (Bar Chart)
+
+Side-by-side rating comparison across game types
+Helps identify strengths and weaknesses
+Puzzle Performance Section
+
+Dedicated display for tactical puzzle ratings
+Conditional display (only if puzzles solved > 0)
+Recent Games Analysis Table
+
+Detailed breakdown of recent games
+Shows opponent, rating, result, and opening
+Report Layout
+
+Expanded to 3-page professional format
+Page 1: Overview & Rating Progression
+Page 2: Performance Analytics & Charts
+Page 3: Detailed Analysis & Games Table
+Data Filtering
+
+Chart data filtered by selected time period
+Only shows Blitz, Rapid, Classical, and Puzzle ratings
+Excludes less common game types (Bullet, UltraBullet, etc.)
+Implementation Files:
+
+src/features/reports/LichessReportGenerator.tsx
+ - Data collection & metrics
+src/app/reports/[id]/page.tsx
+ - Report display & visualizations
+src/lib/lichess.ts
+ - Lichess API integration
+🔄 24/7 Backend & Database Uptime System (NEW SECTION - Add after Backend Setup)
+Overview
+Dual-layer health check system ensuring continuous availability of both the Render backend and Supabase database.
+
+Client-Side Health Checks
+Features:
+
+Automatic pings every 15 minutes when app is open
+Intelligent idle detection (2-minute threshold)
+Activity tracking (mouse, keyboard, scroll, touch)
+Retry logic with exponential backoff (max 3 retries)
+Silent operation (console logs only)
+Implementation:
+
+Service: 
+src/lib/healthCheck.ts
+Integration: 
+src/app/layout.tsx
+ (automatic lifecycle management)
+How It Works:
+
+Service starts automatically on app mount
+Tracks user activity continuously
+Pings backend when user is idle or tab is hidden
+Defers pings when user is actively using the app
+Cleans up automatically on app unmount
+GitHub Actions Scheduled Jobs
+Workflow: 
+.github/workflows/keep-alive.yml
+
+Two Separate Jobs:
+
+Backend Health Checks
+
+Schedule: Every 14 minutes (*/14 * * * *)
+Target: https://kickoffchess-admin-dashboard.onrender.com/health
+Purpose: Prevent Render free tier from sleeping (15-minute timeout)
+Method: Simple HTTP GET request
+Database Activity
+
+Schedule: Weekly on Sundays at 00:00 UTC (0 0 * * 0)
+Target: https://kickoffchess-admin-dashboard.onrender.com/api/settings
+Purpose: Prevent Supabase database from pausing due to inactivity
+Method: Database query via API endpoint
+Manual Testing:
+
+bash
+# Trigger workflow manually from GitHub Actions tab
+# Both jobs will execute immediately for testing
+Monitoring:
+
+View execution logs in GitHub Actions tab
+Check timestamps and response statuses
+Verify successful pings in workflow runs
+Resource Usage:
+
+GitHub Actions free tier: 2,000 minutes/month
+Backend pings: ~30 minutes/month
+Database pings: ~4 minutes/month
+Total: ~34 minutes/month (well within free tier)
+Complete Coverage
+┌─────────────────────────────────────────────────────────┐
+│                    24/7 Uptime System                   │
+├─────────────────────────────────────────────────────────┤
+│                                                         │
+│  CLIENT-SIDE (when app is open)                        │
+│  ├─ Ping every 15 minutes                              │
+│  ├─ Idle detection                                     │
+│  └─ Activity tracking                                  │
+│                                                         │
+│  GITHUB ACTIONS (always running)                       │
+│  ├─ Backend: Every 14 minutes                          │
+│  │   └─ Prevents Render sleep                          │
+│  │                                                      │
+│  └─ Database: Weekly (Sundays)                         │
+│      └─ Prevents Supabase pause                        │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+Benefits:
+
+✅ Zero-cost solution using free tiers
+✅ Automatic operation, no manual intervention
+✅ Redundant systems (client + GitHub Actions)
+✅ Minimal resource usage
+✅ Complete 24/7 coverage
+🎯 Recent Enhancements (NEW SECTION - Add before "DEVELOPED BY")
+February 2026
+Lichess Reports Enhancement
+
+Added conditional rating display (only show ratings for active game types)
+Implemented 6 interactive charts for comprehensive performance analysis
+Expanded report to 3-page professional layout
+Added period-based data filtering for rating progression
+Filtered chart data to show only main game types (Blitz, Rapid, Classical, Puzzle)
+24/7 Uptime System
+
+Implemented client-side health check service with idle detection
+Added GitHub Actions workflow for scheduled backend pings (every 14 minutes)
+Added weekly database queries to prevent Supabase pausing
+Automatic lifecycle management with zero configuration required
+Infrastructure Improvements
+
+Enhanced error handling with retry logic and exponential backoff
+Activity tracking for intelligent ping scheduling
+Conditional job execution in GitHub Actions
+Comprehensive logging for monitoring and debugging
+📝 Updated Common Commands (Replace existing section)
+bash
+# Development
+npm run dev              # Start frontend dev server (Turbopack)
+cd backend && go run cmd/api/main.go  # Start backend API
+# Build & Deploy
+npm run build           # Production build
+npm run lint            # Run ESLint
+# Backend Setup
+cd backend
+go mod tidy             # Install Go dependencies
+sqlc generate           # Generate database code
+go run cmd/migrate/main.go  # Run migrations
+go run cmd/seed/main.go     # Seed initial data
+# Testing
+curl http://localhost:8080/health  # Test backend health
+curl http://localhost:8080/api/v1/customers  # Test API
+# GitHub Actions (Manual Trigger)
+# Go to Actions tab → "Keep Backend and Database Alive" → Run workflow
+🔧 Environment Variables (Update existing section)
+Frontend (
+.env
+):
+
+env
+NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1  # Local
+# NEXT_PUBLIC_API_URL=https://kickoffchess-admin-dashboard.onrender.com/api/v1  # Production
+Backend (
+backend/.env
+):
+
+env
+PORT=8080
+ENV=development
+DATABASE_URL=postgresql://postgres:PASSWORD@localhost:5432/invoice_generator?sslmode=disable
+JWKS_URL=https://your-auth-provider.com/.well-known/jwks.json
+CLIENT_URL=http://localhost:3000
+JWT_SECRET=your-secret-key
+AUTH_PASSCODE=2441794
+GitHub Actions (No configuration needed):
+
+Workflow runs automatically on schedule
+No secrets or environment variables required
+Health endpoint is publicly accessible
+Summary of Changes
+This draft adds:
+
+Enhanced Lichess Reports section - Documents all new chart features and conditional displays
+24/7 Uptime System section - Complete documentation of health check implementation
+Recent Enhancements section - Changelog for February 2026 updates
+Updated Commands section - Includes GitHub Actions manual trigger instructions
+Environment Variables update - Notes about health check configuration
+Placement Recommendations:
+
+Enhanced Reports: After line 73 (in Business Logic Rules section)
+Uptime System: After Backend Setup section (around line 367)
+Recent Enhancements: Before "DEVELOPED BY" (line 384)
+Commands/Env updates: Replace existing sections
+Tone: Technical but accessible, matching the existing README style Format: Markdown with code blocks, diagrams, and clear section headers
 
