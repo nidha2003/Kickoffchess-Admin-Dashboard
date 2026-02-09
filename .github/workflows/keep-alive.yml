@@ -1,15 +1,19 @@
-name: Keep Backend Alive
+name: Keep Backend and Database Alive
 
 on:
   schedule:
-    # Run every 14 minutes (GitHub Actions has a 5-minute granularity)
+    # Run every 14 minutes to keep Render backend alive
     # Render free tier sleeps after 15 minutes of inactivity
     - cron: '*/14 * * * *'
+    # Run weekly on Sunday at 00:00 UTC to keep Supabase database active
+    - cron: '0 0 * * 0'
   workflow_dispatch: # Allow manual triggering
 
 jobs:
   ping-backend:
     runs-on: ubuntu-latest
+    # Only run on the 14-minute schedule, not the weekly one
+    if: github.event.schedule == '*/14 * * * *' || github.event_name == 'workflow_dispatch'
     
     steps:
       - name: Ping Backend Health Endpoint
@@ -25,4 +29,26 @@ jobs:
           fi
       
       - name: Log Timestamp
-        run: echo "Last ping at $(date -u)"
+        run: echo "Last backend ping at $(date -u)"
+
+  ping-database:
+    runs-on: ubuntu-latest
+    # Only run on the weekly schedule or manual trigger
+    if: github.event.schedule == '0 0 * * 0' || github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: Query Database to Keep Supabase Active
+        run: |
+          echo "Querying database to prevent Supabase from pausing..."
+          # Simple query to the settings endpoint (lightweight read operation)
+          response=$(curl -s -o /dev/null -w "%{http_code}" https://kickoffchess-admin-dashboard.onrender.com/api/settings)
+          echo "Response status: $response"
+          
+          if [ "$response" -eq 200 ] || [ "$response" -eq 401 ]; then
+            echo "✅ Database query successful!"
+          else
+            echo "⚠️ Database query returned status: $response"
+          fi
+      
+      - name: Log Timestamp
+        run: echo "Last database ping at $(date -u)"
