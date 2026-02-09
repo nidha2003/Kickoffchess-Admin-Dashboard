@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-
 # Invoice Generator & Academy Manager - AI Agent Guide
 
 ## Project Overview
