@@ -1,15 +1,20 @@
+<<<<<<< HEAD
+
 # Invoice Generator & Academy Manager - AI Agent Guide
 
 ## Project Overview
+
 This is a **Next.js 16** application built with **React 19**, **Tailwind CSS 4**, and **Zustand** for state management. It serves as an Invoice Generator and Student Management System for a Chess Academy.
 
 **Key capabilities:**
+
 - **Invoicing:** Create, edit, and print A4 invoices.
 - **Payslips:** Generate employee payslips.
 - **Reporting:** Automated Lichess performance reports for students.
 - **Customers & Employees:** CRUD operations for managing academy data.
 
 ## Tech Stack
+
 - **Framework:** Next.js 16.1.6 (App Router)
 - **Language:** TypeScript
 - **Styling:** Tailwind CSS v4, Lucide React (Icons)
@@ -19,6 +24,7 @@ This is a **Next.js 16** application built with **React 19**, **Tailwind CSS 4**
 - **Charts:** QuickChart.io (via `img` tags for PDF friendliness) + CSS-based charts
 
 ## Project Structure
+
 ```
 src/
 ├── app/                  # Next.js App Router pages
@@ -47,15 +53,17 @@ src/
 ## Business Logic Rules
 
 ### 1. Invoicing Logic
+
 - **Reference:** `src/types/index.ts` (Invoice interface)
 - **Calculations:**
-  - `Subtotal` = Sum of (Item Price * Quantity)
-  - `Tax` = Subtotal * (Tax Rate / 100)
+  - `Subtotal` = Sum of (Item Price \* Quantity)
+  - `Tax` = Subtotal \* (Tax Rate / 100)
   - `Total` = Subtotal + Tax
 - **Workflow:** Invoices are created in `src/app/invoices/page.tsx`. Data is stored in `useAppStore`.
 - **Printing:** The `InvoiceTemplate` component is designed to fit strictly on an **A4 page** when printed.
 
 ### 2. Payroll (Payslips)
+
 - **Reference:** `src/features/payslip/PayslipTemplate.tsx`
 - **Calculations:**
   - `Gross Pay` = Sum of Earnings
@@ -64,30 +72,33 @@ src/
 - **Output:** Generates a professional payslip layout.
 
 ### 3. Student Performance Reporting
+
 - **Core Feature:** Automated assessment of a student's chess progress using Lichess data.
 - **Logic Location:** `src/features/reports/LichessReportGenerator.tsx`
 - **Metrics Calculation:**
   - **Win Rate:** `(Wins / Total Games) * 100`
   - **Strengths:** Derived from Blitz vs Rapid rating comparisons.
-  - **Mock Data:** Currently, historical rating data is mocked for demonstration (see lines 80-90 in generator). *Requirement: Replace with actual History API in production.*
+  - **Mock Data:** Currently, historical rating data is mocked for demonstration (see lines 80-90 in generator). _Requirement: Replace with actual History API in production._
 - **Batch Processing:** Can generate reports for "All Students" sequentially with a 2-second rate-limit delay between each.
 
 ## API Integration Details
 
 ### Lichess API Service
+
 - **File:** `src/lib/lichess.ts`
 - **Base URL:** `https://lichess.org/api`
 - **Authentication:** None required for public profile data.
 - **Endpoints Used:**
   1.  **Get Profile:** `GET /user/{username}`
-      - *Purpose:* Fetch current ratings (Blitz, Rapid, Classical), ID, and bio.
+      - _Purpose:_ Fetch current ratings (Blitz, Rapid, Classical), ID, and bio.
   2.  **Get Games:** `GET /games/user/{username}`
-      - *Params:* `max=100`, `perfType=blitz,rapid,classical`
-      - *Format:* NDJSON (Newlines Delimited JSON). The service parses this text response manually.
+      - _Params:_ `max=100`, `perfType=blitz,rapid,classical`
+      - _Format:_ NDJSON (Newlines Delimited JSON). The service parses this text response manually.
   3.  **Get Rating History:** `GET /user/{username}/rating-history` (Planned/Stubbed)
 - **Rate Limiting:** Implements a retry mechanism (max 3 retries) with exponential backoff if `429 Too Many Requests` is encountered.
 
 ## Project Requirements
+
 1.  **Offline-First / Local Storage:**
     - All data (Customers, Invoices, Settings) must persist in the browser.
     - **Implementation:** Zustand `persist` middleware using `idb-keyval` (IndexedDB wrapping).
@@ -104,17 +115,20 @@ src/
 ## Key Workflows for AI Agents
 
 ### 1. Modifying the Invoice Template
+
 - **File:** `src/features/invoice/InvoiceTemplate.tsx`
 - **Layout:** optimized for **A4 printing**.
 - **Styles:** Uses standard Tailwind classes. Avoid inline styles where possible.
 - **Logic:** Renders data from `InvoiceContext` or props.
 
 ### 2. Generating Reports
+
 - **File:** `src/features/reports/LichessReportGenerator.tsx`
 - **Process:** Fetches data via `LichessService`, calculates metrics, pushes to Global Store.
 - **Visuals:** `src/app/reports/[id]/page.tsx` handles the view/print layout (2-Page Premium Design).
 
 ### 3. State Management
+
 - **File:** `src/store/index.ts`
 - **Usage:**
   ```tsx
@@ -122,6 +136,7 @@ src/
   ```
 
 ## Common Commands
+
 - `npm run dev`: Start development server (Turbopack).
 - `npm run build`: Production build.
 - `npm run lint`: Run ESLint.
@@ -135,18 +150,21 @@ The frontend uses environment variables to configure the backend API URL.
 ### Setup
 
 1. **Create `.env` file** in the project root:
+
    ```bash
    cp .env.example .env
    ```
 
 2. **Configure the API URL**:
-   
+
    **For Local Development:**
+
    ```env
    NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
    ```
 
    **For Production (Deployed Backend):**
+
    ```env
    NEXT_PUBLIC_API_URL=https://kickoffchess-admin-dashboard.onrender.com/api/v1
    ```
@@ -171,6 +189,7 @@ The frontend uses environment variables to configure the backend API URL.
 The backend is a **Go API** with **PostgreSQL** database integration, providing RESTful endpoints for customers and invoices.
 
 ### Prerequisites
+
 - **Go** 1.21+ ([Install Go](https://go.dev/doc/install))
 - **PostgreSQL** 14+ ([Install PostgreSQL](https://www.postgresql.org/download/))
 - **Git** (for cloning)
@@ -178,6 +197,7 @@ The backend is a **Go API** with **PostgreSQL** database integration, providing 
 ### 1. Database Setup
 
 #### Create PostgreSQL Database
+
 ```bash
 # Login to PostgreSQL
 psql -U postgres
@@ -190,17 +210,21 @@ CREATE DATABASE invoice_generator;
 ```
 
 #### Configure Environment Variables
+
 1. Navigate to the backend directory:
+
    ```bash
    cd backend
    ```
 
 2. Create `.env` file from the example:
+
    ```bash
    cp .env.example .env
    ```
 
 3. Update `.env` with your database credentials:
+
    ```env
    PORT=8080
    ENV=development
@@ -235,6 +259,7 @@ go run cmd/seed/main.go
 ```
 
 Expected output:
+
 ```
 Migration applied successfully!
 Seeding completed successfully!
@@ -248,6 +273,7 @@ go run cmd/api/main.go
 ```
 
 Expected output:
+
 ```json
 {"time":"...","level":"INFO","msg":"Connected to Database"}
 {"time":"...","level":"INFO","msg":"Starting server","port":"8080"}
@@ -258,6 +284,7 @@ The backend API will be available at: **`http://localhost:8080`**
 ### 5. API Endpoints
 
 #### Base URL
+
 ```
 http://localhost:8080/api/v1
 ```
@@ -265,16 +292,18 @@ http://localhost:8080/api/v1
 #### Available Endpoints
 
 ##### Health Check (Unprotected)
+
 - `GET /health` - Health check endpoint for monitoring
   - **Response (Healthy):** `{"status":"healthy","database":"connected"}` (HTTP 200)
   - **Response (Unhealthy):** `{"status":"unhealthy","database":"disconnected"}` (HTTP 503)
-  - **Use Cases:** 
+  - **Use Cases:**
     - Monitoring tools (Prometheus, Datadog)
     - Load balancer health checks
     - Docker/Kubernetes health probes
     - CI/CD deployment verification
 
 ##### Protected API Endpoints (Require Authentication)
+
 - `GET /customers` - List all customers
 - `POST /customers` - Create a new customer
 - `GET /customers/:id` - Get customer by ID
@@ -283,7 +312,9 @@ http://localhost:8080/api/v1
 - `GET /invoices/:id` - Get invoice by ID
 
 #### Development Mode Authentication
+
 In development (`ENV=development`), the backend bypasses strict authentication:
+
 - Requests with no `Authorization` header are automatically authenticated
 - Requests with `Authorization: mock` are accepted
 - All requests are associated with a default "Dev Academy" (UUID: `00000000-0000-0000-0000-000000000000`)
@@ -309,7 +340,7 @@ curl http://localhost:8080/api/v1/invoices
 
 ### 7. Connecting Frontend to Backend
 
-The frontend is pre-configured to connect to `http://localhost:8080/api/v1`. 
+The frontend is pre-configured to connect to `http://localhost:8080/api/v1`.
 
 1. Start the backend (Step 4 above)
 2. Start the frontend:
@@ -325,10 +356,13 @@ The frontend is pre-configured to connect to `http://localhost:8080/api/v1`.
 ### Troubleshooting
 
 #### Database Connection Error
+
 ```
 Failed to connect to DB: connection refused
 ```
+
 **Solution:** Ensure PostgreSQL is running:
+
 ```bash
 # macOS (Homebrew)
 brew services start postgresql
@@ -338,10 +372,13 @@ sudo systemctl start postgresql
 ```
 
 #### Migration Errors
+
 ```
 relation already exists
 ```
+
 **Solution:** Database schema already exists. Skip migration or reset the database:
+
 ```bash
 # Drop and recreate database
 psql -U postgres -c "DROP DATABASE invoice_generator;"
@@ -353,10 +390,13 @@ go run cmd/seed/main.go
 ```
 
 #### Port Already in Use
+
 ```
 bind: address already in use
 ```
+
 **Solution:** Change the `PORT` in `.env` or kill the process using port 8080:
+
 ```bash
 # Find process
 lsof -i :8080
@@ -366,6 +406,7 @@ kill -9 <PID>
 ```
 
 ### Backend Project Structure
+
 ```
 backend/
 ├── cmd/
@@ -380,6 +421,7 @@ backend/
 ├── .env.example      # Environment template
 └── go.mod           # Go dependencies
 ```
+
 Advanced Features
 Conditional Rating Display
 
@@ -427,14 +469,15 @@ Excludes less common game types (Bullet, UltraBullet, etc.)
 Implementation Files:
 
 src/features/reports/LichessReportGenerator.tsx
- - Data collection & metrics
-src/app/reports/[id]/page.tsx
- - Report display & visualizations
-src/lib/lichess.ts
- - Lichess API integration
-🔄 24/7 Backend & Database Uptime System (NEW SECTION - Add after Backend Setup)
-Overview
-Dual-layer health check system ensuring continuous availability of both the Render backend and Supabase database.
+
+- Data collection & metrics
+  src/app/reports/[id]/page.tsx
+- Report display & visualizations
+  src/lib/lichess.ts
+- Lichess API integration
+  🔄 24/7 Backend & Database Uptime System (NEW SECTION - Add after Backend Setup)
+  Overview
+  Dual-layer health check system ensuring continuous availability of both the Render backend and Supabase database.
 
 Client-Side Health Checks
 Features:
@@ -446,11 +489,11 @@ Retry logic with exponential backoff (max 3 retries)
 Silent operation (console logs only)
 Implementation:
 
-Service: 
+Service:
 src/lib/healthCheck.ts
-Integration: 
+Integration:
 src/app/layout.tsx
- (automatic lifecycle management)
+(automatic lifecycle management)
 How It Works:
 
 Service starts automatically on app mount
@@ -459,28 +502,31 @@ Pings backend when user is idle or tab is hidden
 Defers pings when user is actively using the app
 Cleans up automatically on app unmount
 GitHub Actions Scheduled Jobs
-Workflow: 
+Workflow:
 .github/workflows/keep-alive.yml
 
 Two Separate Jobs:
 
 Backend Health Checks
 
-Schedule: Every 14 minutes (*/14 * * * *)
+Schedule: Every 14 minutes (_/14 _ \* \* \*)
 Target: https://kickoffchess-admin-dashboard.onrender.com/health
 Purpose: Prevent Render free tier from sleeping (15-minute timeout)
 Method: Simple HTTP GET request
 Database Activity
 
-Schedule: Weekly on Sundays at 00:00 UTC (0 0 * * 0)
+Schedule: Weekly on Sundays at 00:00 UTC (0 0 \* \* 0)
 Target: https://kickoffchess-admin-dashboard.onrender.com/api/settings
 Purpose: Prevent Supabase database from pausing due to inactivity
 Method: Database query via API endpoint
 Manual Testing:
 
 bash
+
 # Trigger workflow manually from GitHub Actions tab
+
 # Both jobs will execute immediately for testing
+
 Monitoring:
 
 View execution logs in GitHub Actions tab
@@ -494,21 +540,21 @@ Database pings: ~4 minutes/month
 Total: ~34 minutes/month (well within free tier)
 Complete Coverage
 ┌─────────────────────────────────────────────────────────┐
-│                    24/7 Uptime System                   │
+│ 24/7 Uptime System │
 ├─────────────────────────────────────────────────────────┤
-│                                                         │
-│  CLIENT-SIDE (when app is open)                        │
-│  ├─ Ping every 15 minutes                              │
-│  ├─ Idle detection                                     │
-│  └─ Activity tracking                                  │
-│                                                         │
-│  GITHUB ACTIONS (always running)                       │
-│  ├─ Backend: Every 14 minutes                          │
-│  │   └─ Prevents Render sleep                          │
-│  │                                                      │
-│  └─ Database: Weekly (Sundays)                         │
-│      └─ Prevents Supabase pause                        │
-│                                                         │
+│ │
+│ CLIENT-SIDE (when app is open) │
+│ ├─ Ping every 15 minutes │
+│ ├─ Idle detection │
+│ └─ Activity tracking │
+│ │
+│ GITHUB ACTIONS (always running) │
+│ ├─ Backend: Every 14 minutes │
+│ │ └─ Prevents Render sleep │
+│ │ │
+│ └─ Database: Weekly (Sundays) │
+│ └─ Prevents Supabase pause │
+│ │
 └─────────────────────────────────────────────────────────┘
 Benefits:
 
@@ -540,31 +586,44 @@ Conditional job execution in GitHub Actions
 Comprehensive logging for monitoring and debugging
 📝 Updated Common Commands (Replace existing section)
 bash
+
 # Development
-npm run dev              # Start frontend dev server (Turbopack)
-cd backend && go run cmd/api/main.go  # Start backend API
+
+npm run dev # Start frontend dev server (Turbopack)
+cd backend && go run cmd/api/main.go # Start backend API
+
 # Build & Deploy
-npm run build           # Production build
-npm run lint            # Run ESLint
+
+npm run build # Production build
+npm run lint # Run ESLint
+
 # Backend Setup
+
 cd backend
-go mod tidy             # Install Go dependencies
-sqlc generate           # Generate database code
-go run cmd/migrate/main.go  # Run migrations
-go run cmd/seed/main.go     # Seed initial data
+go mod tidy # Install Go dependencies
+sqlc generate # Generate database code
+go run cmd/migrate/main.go # Run migrations
+go run cmd/seed/main.go # Seed initial data
+
 # Testing
-curl http://localhost:8080/health  # Test backend health
-curl http://localhost:8080/api/v1/customers  # Test API
+
+curl http://localhost:8080/health # Test backend health
+curl http://localhost:8080/api/v1/customers # Test API
+
 # GitHub Actions (Manual Trigger)
+
 # Go to Actions tab → "Keep Backend and Database Alive" → Run workflow
+
 🔧 Environment Variables (Update existing section)
 Frontend (
 .env
 ):
 
 env
-NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1  # Local
-# NEXT_PUBLIC_API_URL=https://kickoffchess-admin-dashboard.onrender.com/api/v1  # Production
+NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1 # Local
+
+# NEXT_PUBLIC_API_URL=https://kickoffchess-admin-dashboard.onrender.com/api/v1 # Production
+
 Backend (
 backend/.env
 ):
@@ -597,4 +656,3 @@ Uptime System: After Backend Setup section (around line 367)
 Recent Enhancements: Before "DEVELOPED BY" (line 384)
 Commands/Env updates: Replace existing sections
 Tone: Technical but accessible, matching the existing README style Format: Markdown with code blocks, diagrams, and clear section headers
-
