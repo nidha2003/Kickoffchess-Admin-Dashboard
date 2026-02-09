@@ -17,6 +17,8 @@ export default function ViewInvoicePage() {
   
   const { data: invoice, isLoading: isInvoiceLoading } = useInvoice(id);
   const { data: company, isLoading: isSettingsLoading } = useSettings();
+
+  console.log('invoice', invoice)
   
   // Conditionally fetch customer if invoice exists
   const { data: customer } = useCustomer(invoice?.customer_id || '');

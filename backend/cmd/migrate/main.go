@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/joho/godotenv"
@@ -23,15 +25,37 @@ func main() {
 	}
 	defer conn.Close(context.Background())
 
-	schema, err := os.ReadFile("migrations/001_initial_schema.sql")
+	// Read all files in migrations directory
+	files, err := os.ReadDir("migrations")
 	if err != nil {
-		log.Fatalf("Unable to read schema file: %v\n", err)
+		log.Fatalf("Unable to read migrations directory: %v\n", err)
 	}
 
-	_, err = conn.Exec(context.Background(), string(schema))
-	if err != nil {
-		log.Fatalf("Failed to execute migration: %v\n", err)
+	// Filter for .sql files and sort them
+	var migrationFiles []string
+	for _, file := range files {
+		if filepath.Ext(file.Name()) == ".sql" {
+			migrationFiles = append(migrationFiles, file.Name())
+		}
+	}
+	sort.Strings(migrationFiles)
+
+	for _, file := range migrationFiles {
+		fmt.Printf("Applying migration: %s\n", file)
+		content, err := os.ReadFile(filepath.Join("migrations", file))
+		if err != nil {
+			log.Fatalf("Unable to read migration file %s: %v\n", file, err)
+		}
+
+		_, err = conn.Exec(context.Background(), string(content))
+		if err != nil {
+			// Log error but continue, assuming it might be because it was already applied
+			// In a production specific environment, we should use a schema_migrations table.
+			fmt.Printf("Warning: Failed to execute migration %s: %v\n", file, err)
+		} else {
+			fmt.Printf("Successfully applied migration: %s\n", file)
+		}
 	}
 
-	fmt.Println("Migration applied successfully!")
+	fmt.Println("Migration process completed.")
 }

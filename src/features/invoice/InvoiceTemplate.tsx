@@ -9,10 +9,10 @@ interface InvoiceTemplateProps {
 }
 
 export default function InvoiceTemplate({ invoice, company }: InvoiceTemplateProps) {
-  // Logic to determine currency based on customer address
-  const isIndia = invoice.customer_address?.toLowerCase().includes('india');
-  const currencySymbol = isIndia ? '₹' : '$';
-
+  // Logic to determine currency
+  const currency = invoice.currency;
+  const currencySymbol = currency === 'INR' ? '₹' : (currency === 'EUR' ? '€' : (currency === 'GBP' ? '£' : '$'));
+console.log('currencySymbol', currency)
    // Helper for safe dates
    const safeDate = (dateStr: string | any) => {
       const d = new Date(dateStr);

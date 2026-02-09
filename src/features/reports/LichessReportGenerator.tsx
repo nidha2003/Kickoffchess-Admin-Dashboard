@@ -60,7 +60,15 @@ export default function LichessReportGenerator() {
 
       // 3. Compute Stats
       const totalGames = recentGames.length;
-      const wins = recentGames.filter((g: any) => g.winner === (g.players.white.user.id === profile.id ? 'white' : 'black')).length;
+      const wins = recentGames.filter((g: any) => {
+        const isWhite = g.players.white.user?.id === profile.id;
+        return g.winner === (isWhite ? 'white' : 'black');
+      }).length;
+      const losses = recentGames.filter((g: any) => {
+        const isWhite = g.players.white.user?.id === profile.id;
+        return g.winner && g.winner !== (isWhite ? 'white' : 'black');
+      }).length;
+      const draws = totalGames - wins - losses;
       
       const winRate = totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0;
       
@@ -73,9 +81,32 @@ export default function LichessReportGenerator() {
 
       if (perfs.puzzle && perfs.puzzle.rating > 2000) strengths.push('Excellent Tactical Awareness');
       
+      // Calculate game type distribution
+      const gameTypeDistribution = {
+        blitz: perfs.blitz.games || 0,
+        rapid: perfs.rapid.games || 0,
+        classical: perfs.classical.games || 0,
+        bullet: perfs.bullet.games || 0,
+      };
+
+      // Build conditional ratings display (only show if games > 0)
+      const activeRatings: any[] = [];
+      if (perfs.blitz.games > 0) activeRatings.push({ type: 'Blitz', rating: perfs.blitz.rating, games: perfs.blitz.games, prog: perfs.blitz.prog });
+      if (perfs.rapid.games > 0) activeRatings.push({ type: 'Rapid', rating: perfs.rapid.rating, games: perfs.rapid.games, prog: perfs.rapid.prog });
+      if (perfs.classical.games > 0) activeRatings.push({ type: 'Classical', rating: perfs.classical.rating, games: perfs.classical.games, prog: perfs.classical.prog });
+      if (perfs.bullet.games > 0) activeRatings.push({ type: 'Bullet', rating: perfs.bullet.rating, games: perfs.bullet.games, prog: perfs.bullet.prog });
+
       // 5. Create Report Object
       const openingRepertoire = `Analyzed ${totalGames} games (Last ${daysLookback} days). Win rate: ${winRate}%.`;
-      const instructorComments = `Current Ratings:\nBlitz: ${perfs.blitz.rating} (${perfs.blitz.games})\nRapid: ${perfs.rapid.rating} (${perfs.rapid.games})\nClassical: ${perfs.classical.rating} (${perfs.classical.games})`;
+      
+      // Build instructor comments with only active ratings
+      let instructorComments = 'Current Ratings:\n';
+      activeRatings.forEach(r => {
+        instructorComments += `${r.type}: ${r.rating} (${r.games} games, ${r.prog > 0 ? '+' : ''}${r.prog})\n`;
+      });
+      if (activeRatings.length === 0) {
+        instructorComments = 'No rated games played yet.';
+      }
 
       const metrics = {
           profile: profile,
@@ -84,9 +115,19 @@ export default function LichessReportGenerator() {
           stats: {
              win_rate: winRate,
              total_games_period: totalGames,
+             wins: wins,
+             losses: losses,
+             draws: draws,
              blitz_best: blitzPerf ? blitzPerf.stat.highest : null,
              rapid_best: rapidPerf ? rapidPerf.stat.highest : null,
-          }
+          },
+          game_type_distribution: gameTypeDistribution,
+          active_ratings: activeRatings,
+          puzzle_performance: perfs.puzzle && perfs.puzzle.games > 0 ? {
+            rating: perfs.puzzle.rating,
+            games: perfs.puzzle.games,
+            prog: perfs.puzzle.prog
+          } : null,
       };
 
       const reportData = {

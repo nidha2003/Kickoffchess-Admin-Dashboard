@@ -19,6 +19,7 @@ type CreateInvoiceRequest struct {
 	Items      []InvoiceItem `json:"items"`
 	TaxRate    float64       `json:"tax_rate"`
 	Notes      string        `json:"notes"`
+	Currency   string        `json:"currency"`
 }
 
 type InvoiceItem struct {
@@ -82,19 +83,36 @@ func (s *Server) CreateInvoice(w http.ResponseWriter, r *http.Request) {
 	pgDate := pgtype.Date{Time: dateTime, Valid: true}
 
 	// 3. Insert Invoice
-	// Using generic numeric helpers for pgtype (simple scanning for demo)
-	inv, err := qtx.CreateInvoice(ctx, db.CreateInvoiceParams{
-		AcademyID:   academyUUID,
-		CustomerID:  customerUUID,
-		Number:      invNumber,
-		Date:        pgDate,
-		Status:      db.InvoiceStatusDraft,
-		Subtotal:    floatToNumeric(subtotal),
-		TaxRate:     floatToNumeric(req.TaxRate),
-		TaxAmount:   floatToNumeric(totalTax),
-		Total:       floatToNumeric(grandTotal),
-		Notes:       pgtype.Text{String: req.Notes, Valid: true},
-	})
+	// Default currency
+	currency := req.Currency
+	if currency == "" {
+		currency = "INR"
+	}
+
+	var invoiceID pgtype.UUID
+	err = tx.QueryRow(ctx, `
+		INSERT INTO invoices (
+			academy_id, customer_id, number, date, status, 
+			subtotal, tax_rate, tax_amount, discount, total, 
+			notes, currency, created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, 
+			$6, $7, $8, 0, $9, 
+			$10, $11, NOW(), NOW()
+		) RETURNING id
+	`, 
+		academyUUID, customerUUID, invNumber, pgDate, db.InvoiceStatusDraft,
+		floatToNumeric(subtotal), floatToNumeric(req.TaxRate), floatToNumeric(totalTax), floatToNumeric(grandTotal),
+		req.Notes, currency,
+	).Scan(&invoiceID)
+
+	inv := db.Invoice{
+		ID: invoiceID,
+		Number: invNumber,
+		Total: floatToNumeric(grandTotal),
+		Status: db.InvoiceStatusDraft,
+		// Currency not in db.Invoice until regen, but returning partial is ok if frontend expects minimal or we adjust response
+	}
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "Insert Invoice Failed: " + err.Error())
 		return
@@ -122,7 +140,17 @@ func (s *Server) CreateInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondJSON(w, http.StatusCreated, inv)
+	resp := map[string]interface{}{
+		"id":             inv.ID,
+		"invoice_number": inv.Number,
+		"date":           inv.Date,
+		"total":          inv.Total,
+		"status":         inv.Status,
+		"currency":       currency,
+		"customer_id":    req.CustomerID,
+		// Add other fields if necessary for frontend optimistic update
+	}
+	respondJSON(w, http.StatusCreated, resp)
 }
 
 type InvoiceWithCustomer struct {
@@ -133,6 +161,7 @@ type InvoiceWithCustomer struct {
 	Status        db.InvoiceStatus `json:"status"`
 	CustomerID    pgtype.UUID    `json:"customer_id"`
 	CustomerName  string         `json:"customer_name"`
+	Currency      string         `json:"currency"`
 }
 
 func (s *Server) ListInvoices(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +173,7 @@ func (s *Server) ListInvoices(w http.ResponseWriter, r *http.Request) {
 
 	// Custom query to get invoice with customer name
 	query := `
-		SELECT i.id, i.number, i.date, i.total, i.status, i.customer_id, c.name
+		SELECT i.id, i.number, i.date, i.total, i.status, i.customer_id, c.name, i.currency
 		FROM invoices i
 		LEFT JOIN customers c ON i.customer_id = c.id
 		WHERE i.academy_id = $1
@@ -162,7 +191,7 @@ func (s *Server) ListInvoices(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var i InvoiceWithCustomer
 		var total pgtype.Numeric
-		if err := rows.Scan(&i.ID, &i.InvoiceNumber, &i.Date, &total, &i.Status, &i.CustomerID, &i.CustomerName); err != nil {
+		if err := rows.Scan(&i.ID, &i.InvoiceNumber, &i.Date, &total, &i.Status, &i.CustomerID, &i.CustomerName, &i.Currency); err != nil {
 			continue // Skip error rows for now
 		}
 		if total.Valid {
@@ -190,10 +219,39 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 	_ = academyUUID.Scan(academyIDStr)
 	_ = invUUID.Scan(invIDStr)
 
-	// Fetch Invoice
-	inv, err := s.queries.GetInvoice(ctx, db.GetInvoiceParams{ID: invUUID, AcademyID: academyUUID})
+	// Fetch Invoice with Customer Name, Address and Currency using Raw SQL
+	var inv struct {
+		ID            pgtype.UUID
+		Number        string
+		Date          pgtype.Date
+		CustomerID    pgtype.UUID
+		CustomerName  string
+		CustomerAddress string
+		Subtotal      pgtype.Numeric
+		TaxRate       pgtype.Numeric
+		TaxAmount     pgtype.Numeric
+		Discount      pgtype.Numeric
+		Total         pgtype.Numeric
+		Notes         pgtype.Text
+		Status        string
+		Currency      string
+	}
+
+	err := s.pool.QueryRow(ctx, `
+		SELECT i.id, i.number, i.date, i.customer_id, c.name, COALESCE(c.address, ''), 
+		       i.subtotal, i.tax_rate, i.tax_amount, i.discount, i.total, 
+			   i.notes, i.status, i.currency
+		FROM invoices i
+		JOIN customers c ON i.customer_id = c.id
+		WHERE i.id = $1 AND i.academy_id = $2
+	`, invUUID, academyUUID).Scan(
+		&inv.ID, &inv.Number, &inv.Date, &inv.CustomerID, &inv.CustomerName, &inv.CustomerAddress,
+		&inv.Subtotal, &inv.TaxRate, &inv.TaxAmount, &inv.Discount, &inv.Total,
+		&inv.Notes, &inv.Status, &inv.Currency,
+	)
+
 	if err != nil {
-		respondError(w, http.StatusNotFound, "Invoice not found")
+		respondError(w, http.StatusNotFound, "Invoice not found: "+err.Error())
 		return
 	}
 	
@@ -227,6 +285,8 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 		"invoice_number": inv.Number,
 		"date":           inv.Date,
 		"customer_id":    inv.CustomerID,
+		"customer_name":  inv.CustomerName,
+		"customer_address": inv.CustomerAddress,
 		"items":          items,
 		"sub_total":      subtotal.Float64,
 		"tax_rate":       taxRate.Float64,
@@ -235,6 +295,7 @@ func (s *Server) GetInvoice(w http.ResponseWriter, r *http.Request) {
 		"total":          total.Float64,
 		"notes":          inv.Notes.String,
 		"status":         inv.Status,
+		"currency":       inv.Currency,
 	})
 }
 
@@ -254,6 +315,7 @@ func (s *Server) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
 		TaxRate  float64       `json:"tax_rate"`
 		Discount float64       `json:"discount"`
 		Items    []InvoiceItem `json:"items"`
+		Currency string        `json:"currency"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondError(w, http.StatusBadRequest, "Invalid request body")
@@ -276,8 +338,14 @@ func (s *Server) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
 	taxAmount := subtotal * (req.TaxRate / 100)
 	total := subtotal - req.Discount + taxAmount
 
+	// Default currency
+	currency := req.Currency
+	if currency == "" {
+		currency = "INR"
+	}
+
 	// Update invoice header
-	query := `UPDATE invoices SET status = $1, notes = $2, tax_rate = $3, discount = $4, subtotal = $5, tax_amount = $6, total = $7, updated_at = NOW() WHERE id = $8`
+	query := `UPDATE invoices SET status = $1, notes = $2, tax_rate = $3, discount = $4, subtotal = $5, tax_amount = $6, total = $7, currency = $8, updated_at = NOW() WHERE id = $9`
 	_, err = tx.Exec(ctx, query,
 		req.Status,
 		toText(req.Notes),
@@ -286,6 +354,7 @@ func (s *Server) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
 		floatToNumeric(subtotal),
 		floatToNumeric(taxAmount),
 		floatToNumeric(total),
+		currency,
 		invoiceUUID,
 	)
 	if err != nil {

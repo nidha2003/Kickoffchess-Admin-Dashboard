@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,13 +18,13 @@ const invoiceSchema = z.object({
   date: z.string().min(1, 'Date is required'),
   customer_id: z.string().min(1, 'Customer is required'),
   status: z.enum(['draft', 'paid', 'unpaid']),
+  currency: z.enum(['INR', 'USD', 'EUR', 'GBP']),
   discount: z.number().min(0, 'Min 0').optional(),
   items: z.array(z.object({
     id: z.string(),
     description: z.string().min(1, 'Description required'),
     quantity: z.number().min(0.01, 'Min 0.01'),
     rate: z.number().min(0, 'Min 0'),
-    amount: z.number(),
   })).min(1, 'At least one item is required'),
   notes: z.string().optional(),
 });
@@ -46,13 +46,14 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
   
   const isMutating = createInvoiceMutation.isPending || updateInvoiceMutation.isPending;
   
-  const { register, control, handleSubmit, watch, setValue, formState: { errors } } = useForm<InvoiceFormValues>({
+  const { register, control, handleSubmit, watch, formState: { errors } } = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: initialData ? {
       invoice_number: initialData.invoice_number,
       date: initialData.date,
       customer_id: initialData.customer_id,
       status: initialData.status,
+      currency: (initialData.currency as any) || 'INR',
       discount: initialData.discount,
       items: initialData.items,
       notes: initialData.notes || '',
@@ -61,8 +62,9 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
       date: format(new Date(), 'yyyy-MM-dd'),
       customer_id: '',
       status: 'draft',
+      currency: 'INR',
       discount: 0,
-      items: [{ id: uuidv4(), description: '', quantity: 1, rate: 0, amount: 0 }],
+      items: [{ id: uuidv4(), description: '', quantity: 1, rate: 0 }],
       notes: '',
     },
   });
@@ -75,18 +77,8 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
   const watchItems = watch('items');
   const watchDiscount = watch('discount') || 0;
 
-  // Recalculate item amounts and total
-  const watchItemsJson = JSON.stringify(watchItems);
-  useEffect(() => {
-    watchItems.forEach((item, index) => {
-      const amount = Number((item.quantity * item.rate).toFixed(2));
-      if (amount !== item.amount) {
-        setValue(`items.${index}.amount`, amount);
-      }
-    });
-  }, [watchItemsJson, watchItems, setValue]);
-
-  const subTotal = watchItems.reduce((sum, item) => sum + (item.amount || 0), 0);
+  // Derived totals
+  const subTotal = watchItems.reduce((sum, item) => sum + ((item.quantity || 0) * (item.rate || 0)), 0);
   const total = Math.max(0, subTotal - watchDiscount);
 
   const onSubmit = (data: InvoiceFormValues) => {
@@ -106,6 +98,7 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
       tax_rate: 0, // Can be made configurable in form later
       notes: data.notes || '',
       status: data.status,
+      currency: data.currency,
       discount: data.discount || 0,
     };
 
@@ -170,6 +163,20 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
                <option value="paid">Paid</option>
              </select>
           </div>
+
+          <div className="space-y-2">
+             <Label htmlFor="currency">Currency</Label>
+             <select 
+               id="currency" 
+               {...register('currency')}
+               className="flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
+             >
+               <option value="INR">INR (₹)</option>
+               <option value="USD">USD ($)</option>
+               <option value="EUR">EUR (€)</option>
+               <option value="GBP">GBP (£)</option>
+             </select>
+          </div>
         </div>
       </div>
 
@@ -215,7 +222,7 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
                      />
                   </td>
                   <td className="p-2 text-right font-medium text-gray-900">
-                    {(watchItems[index]?.amount || 0).toFixed(2)}
+                    {((watchItems[index]?.quantity || 0) * (watchItems[index]?.rate || 0)).toFixed(2)}
                   </td>
                   <td className="p-2 text-center">
                     <button type="button" onClick={() => remove(index)} className="text-gray-400 hover:text-red-500">
@@ -227,7 +234,7 @@ export default function InvoiceForm({ initialData, isEditing = false }: InvoiceF
             </tbody>
           </table>
           <div className="p-4 border-t border-gray-100 bg-gray-50/50">
-             <Button type="button" variant="outline" size="sm" onClick={() => append({ id: uuidv4(), description: '', quantity: 1, rate: 0, amount: 0 })}>
+             <Button type="button" variant="outline" size="sm" onClick={() => append({ id: uuidv4(), description: '', quantity: 1, rate: 0 })}>
                 <Plus className="w-4 h-4 mr-2" /> Add Item
              </Button>
           </div>

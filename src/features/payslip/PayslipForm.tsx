@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useEmployees } from '@/hooks/api/useEmployees';
 import { useCreatePayslip, useUpdatePayslip } from '@/hooks/api/usePayslips';
-import { Button, Input, Label } from '@/components/ui';
+import { Button, Input, Label, } from '@/components/ui';
 import { Save, Loader2 } from 'lucide-react';
 import { Payslip } from '@/types/api';
 import { format } from 'date-fns';
@@ -19,7 +19,7 @@ const payslipSchema = z.object({
   base_salary: z.number().min(0, 'Min 0'),
   incentives: z.number().min(0, 'Min 0'),
   reimbursements: z.number().min(0, 'Min 0'),
-  total_wage: z.number().min(0, 'Min 0'),
+  // total_wage is derived
   payment_method: z.string().min(1, 'Payment Method is required'),
   notes: z.string().optional(),
 });
@@ -41,7 +41,7 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
 
   const isMutating = createPayslipMutation.isPending || updatePayslipMutation.isPending;
   
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<PayslipFormValues>({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<PayslipFormValues>({
     resolver: zodResolver(payslipSchema),
     defaultValues: initialData ? {
         employee_id: initialData.employee_id,
@@ -50,7 +50,6 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
         base_salary: initialData.total_wage - (initialData.incentives || 0) - (initialData.reimbursements || 0),
         incentives: initialData.incentives || 0,
         reimbursements: initialData.reimbursements || 0,
-        total_wage: initialData.total_wage || 0,
         payment_method: initialData.payment_method || 'Bank Transfer',
         notes: initialData.notes || '',
     } : {
@@ -60,7 +59,6 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
       base_salary: 0,
       incentives: 0,
       reimbursements: 0,
-      total_wage: 0,
       payment_method: 'Bank Transfer',
       notes: '',
     },
@@ -70,11 +68,8 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
   const watchIncentives = watch('incentives') || 0;
   const watchReimbursements = watch('reimbursements') || 0;
   
-  // Auto-calculate total wage
-  useEffect(() => {
-    const calculatedTotal = watchBaseSalary + watchIncentives + watchReimbursements;
-    setValue('total_wage', Number(calculatedTotal.toFixed(2)));
-  }, [watchBaseSalary, watchIncentives, watchReimbursements, setValue]);
+  // Derived totals
+  const totalWage = watchBaseSalary + watchIncentives + watchReimbursements;
 
   const onSubmit = (data: PayslipFormValues) => {
     // Send only the fields expected by API (without base_salary which is calculated)
@@ -84,7 +79,7 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
       payment_date: data.payment_date,
       incentives: data.incentives,
       reimbursements: data.reimbursements,
-      total_wage: data.total_wage,
+      total_wage: totalWage,
       payment_method: data.payment_method,
       notes: data.notes || '',
     };
@@ -196,7 +191,7 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
          </div>
          <div className="flex justify-between text-xl font-bold">
             <span>Total Pay</span>
-            <span>{watch('total_wage')?.toFixed(2) || '0.00'}</span>
+            <span>{totalWage.toFixed(2)}</span>
          </div>
          
          <div className="pt-4 border-t border-gray-100">
@@ -209,4 +204,3 @@ export default function PayslipForm({ initialData, isEditing = false }: PayslipF
     </form>
   );
 }
-

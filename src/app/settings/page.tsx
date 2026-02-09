@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,8 +26,9 @@ export default function SettingsPage() {
   const { data: settings, isLoading } = useSettings();
   const updateSettingsMutation = useUpdateSettings();
   
-  const { register, handleSubmit, formState: { errors }, reset } = useForm({
+  const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(settingsSchema),
+    values: settings,
     defaultValues: {
       company_name: '',
       company_address: '',
@@ -40,22 +41,6 @@ export default function SettingsPage() {
       payment_terms: 'Net 30',
     },
   });
-
-  useEffect(() => {
-    if (settings) {
-      reset({
-        company_name: settings.company_name,
-        company_address: settings.company_address,
-        company_email: settings.company_email,
-        company_phone: settings.company_phone,
-        company_logo: settings.company_logo,
-        tax_rate: settings.tax_rate,
-        currency: settings.currency,
-        invoice_prefix: settings.invoice_prefix,
-        payment_terms: settings.payment_terms,
-      });
-    }
-  }, [settings, reset]);
 
   const onSubmit = (data: SettingsFormValues) => {
     updateSettingsMutation.mutate(data, {
